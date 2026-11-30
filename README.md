@@ -1,6 +1,6 @@
 # Patyfy — Taste that lingers
 
-Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. The Patyfy logo stays put with a “Tap or swipe to cook” cue. The first swipe dissolves the logo into a smoky, backlit mood; the second starts a slower ~33-second making film. After that, each product is its own swipe, dropped in with a slow physics bounce. `prefers-reduced-motion` is respected.
+Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. The official logo is slide 1, with a “Swipe to cook” cue. A second swipe opens a smoky, backlit mood. From there each swipe drops in the next photoreal making still — Hold, Drop, Smash, Sear, Melt, Stack, Plate — presented like a movie, not an autoplaying video. After the plate, each product is its own swipe, dropped in with a slow physics bounce. `prefers-reduced-motion` is respected.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 
@@ -10,21 +10,17 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-The making sequence is a continuous 9:16 film, not a slideshow: 160 WebP frames (optical-flow morphs + Ken Burns push + mid-transition rack-focus) drawn to a `<canvas>`. A single tap or swipe dissolves the badge into a brief smoky intro, then autoplays the film in **32.6 seconds**, with long holds on each beat and slow smoke-veiled dissolves. Input is locked while it plays (Lenis stopped); a tiny Skip / Replay control is in the corner. Grill, smash and melt pull heavy smoke/steam sprite layers; each smash fires a puff burst and sizzle sparks, synced to the playhead. Type reveals with a mask and blur-in on each beat. Mobile set (540×968) is **3.09 MB**.
+The make is a swipe-driven deck of photoreal stills, not a canvas film. Slide 1 is the logo; slide 2 is the smoky intro. Slides 3–9 use the clean 1536×2752 masters (Hold, Drop, Smash, Sear, Melt, Stack, Plate). Each still drops in from above with a slow cinematic ease and a slight settle, then holds a slow Ken Burns drift. A smoke veil and light sweep play between slides; Smash and Sear fire smoke bursts and sizzle sparks. A step title, 01 / 07 counter and progress bar sit on the frame. Swipe back works. Nothing advances without a swipe or tap.
 
-Then the lineup is snap-paged: each swipe advances exactly one product, which drops in alternately from left or right with a ~1.9 s damped spring (three diminishing bounces, subtle squash, a shadow that tightens on landing). The previous item exits gently. Swipe back works. A counter and dots sit at the bottom.
+Then the lineup is snap-paged: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Each swipe advances exactly one product, which drops in alternately from left or right with a ~1.9 s damped spring (three diminishing bounces, subtle squash, a shadow that tightens on landing). The previous item exits gently. Swipe back works. A counter and dots sit at the bottom.
 
-## Making sequence (stills)
-
-The main scroll is a seven-beat, pinned 9:16 film: hold, drop, smash, sear, melt, stack, plated Double Smash. Stills were generated (Gemini), then the bottom-right four-point sparkle watermark was removed with an OpenCV Telea/Navier–Stokes inpaint. They are **not photographs of Patyfy’s kitchen**. Clean masters live in `/workspace/patyfy/ref/burger/`.
+The making stills were generated (Gemini), then watermarks were removed with an OpenCV Telea/Navier–Stokes inpaint. They are **not photographs of Patyfy’s kitchen**. Clean masters live in `/workspace/patyfy/ref/burger/`.
 
 ## Photography gap
 
-Official storefront, product and poster photographs were described but had not landed on the build machine when this shipped. Food stills below are **free-licensed stock**, graded to sit in the dark cinematic grade. They are not photographs of Patyfy’s kitchen or plated orders. They should be replaced with official images when available.
-
-- Double Smash section: photo via [Pexels 1199960](https://www.pexels.com/photo/1199960/) (Pexels License).
+- Double Smash in the lineup uses a rembg cutout of the generated plate still, not a photograph from the Patyfy kitchen.
 - Chicken Loaded Cheese Fries, Churros (official poster), Milo and Iced Milo in the lineup are official Patyfy menu stills. Gemini sparkles and a mute-icon screenshot leftover were inpainted or cropped; before/after crops live in `/workspace/patyfy/ref/menu/compare/`. The red Patyfy sticker and other official marks were not retouched.
-- Nashville Chicken and Halal remain typographic (no official stills for those items).
+- Nashville Chicken remains typographic (no official still).
 
 ## Visit
 

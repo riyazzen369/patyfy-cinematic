@@ -1,17 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-const KEY = "/workspace/outputs/patyfy/key6";
+const KEY = "/workspace/outputs/patyfy/key7";
 
-const ANDROID_UA =
-  "Mozilla/5.0 (Linux; Android 15; A024) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
-
-type FilmAPI = {
-  playing: boolean;
-  ended: boolean;
-  frame: number;
-  ready: boolean;
-  timeScale: (n: number) => void;
+type DeckAPI = {
+  go: (slide: number, immediate?: boolean) => void;
+  index: number;
+  count: number;
+  busy: boolean;
+  still: number;
 };
 
 async function swipe(page: import("@playwright/test").Page, x: number, y1: number, y2: number) {
@@ -26,110 +23,106 @@ async function swipe(page: import("@playwright/test").Page, x: number, y1: numbe
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-test.beforeEach(async ({}, info) => {
-  test.skip(info.project.name !== "android", "real-touch checks are the android project");
-});
+async function waitIdle(page: import("@playwright/test").Page) {
+  await page.waitForFunction(
+    () => !(window as unknown as { __deck?: DeckAPI }).__deck?.busy,
+    { timeout: 8_000 },
+  );
+}
 
-test("a tap on the hero starts the photoreal film, frames reach the end, lineup appears", async ({ page }) => {
-  test.setTimeout(90_000);
+test("a swipe on the hero opens the mood, a second swipe drops Hold and nothing autoplays", async ({ page }, info) => {
+  test.skip(info.project.name !== "android", "real-touch checks are the android project");
+  test.setTimeout(60_000);
   mkdirSync(KEY, { recursive: true });
   await page.goto("./");
   await page.locator(".hero__logo").waitFor({ state: "visible" });
-  await expect(page.getByText(/tap or swipe to cook/i)).toBeVisible();
+  await expect(page.getByText(/swipe to cook/i)).toBeVisible();
   await page.waitForTimeout(500);
 
-  const box = await page.locator("[data-hero]").boundingBox();
-  expect(box).toBeTruthy();
-  const x = box!.x + box!.width / 2;
-  const y = box!.y + box!.height * 0.55;
-  await page.touchscreen.tap(x, y);
-
-  // After the ~3s smoky intro the film must start on its own
-  await page.waitForFunction(
-    () => {
-      const film = (window as unknown as { __film?: FilmAPI }).__film;
-      return !!film && (film.playing || film.frame > 2);
-    },
-    { timeout: 12_000 },
-  );
-
-  // Mid-hold
-  await page.waitForFunction(
-    () => ((window as unknown as { __film: FilmAPI }).__film.frame || 0) >= 6,
-    { timeout: 20_000 },
-  );
-  await page.screenshot({ path: `${KEY}/01-touch-hold.png`, animations: "allow" });
-
-  // Smash
-  await page.evaluate(() => (window as unknown as { __film: FilmAPI }).__film.timeScale(8));
-  await page.waitForFunction(
-    () => ((window as unknown as { __film: FilmAPI }).__film.frame || 0) >= 46,
-    { timeout: 20_000 },
-  );
-  await page.evaluate(() => (window as unknown as { __film: FilmAPI }).__film.timeScale(1));
-  await page.waitForTimeout(350);
-  await page.screenshot({ path: `${KEY}/02-touch-smash.png`, animations: "allow" });
-
-  // Melt
-  await page.evaluate(() => (window as unknown as { __film: FilmAPI }).__film.timeScale(8));
-  await page.waitForFunction(
-    () => ((window as unknown as { __film: FilmAPI }).__film.frame || 0) >= 92,
-    { timeout: 20_000 },
-  );
-  await page.evaluate(() => (window as unknown as { __film: FilmAPI }).__film.timeScale(1));
-  await page.waitForTimeout(350);
-  await page.screenshot({ path: `${KEY}/03-touch-melt.png`, animations: "allow" });
-
-  // Run to the end
-  await page.evaluate(() => (window as unknown as { __film: FilmAPI }).__film.timeScale(10));
-  await page.waitForFunction(
-    () => {
-      const film = (window as unknown as { __film: FilmAPI }).__film;
-      return film.ended || film.frame >= 158;
-    },
-    { timeout: 25_000 },
-  );
-  const endFrame = await page.evaluate(() => (window as unknown as { __film: FilmAPI }).__film.frame);
-  expect(endFrame).toBeGreaterThanOrEqual(157);
-
-  // Lineup appears automatically after the plate
-  await page.waitForFunction(
-    () => (window as unknown as { __chapter: () => string }).__chapter() === "lineup",
-    { timeout: 8_000 },
-  );
-  await page.waitForTimeout(800);
-  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
-  await page.screenshot({ path: `${KEY}/04-touch-lineup.png`, animations: "allow" });
-});
-
-test("a real swipe on the hero also starts the film", async ({ page }) => {
-  test.setTimeout(40_000);
-  await page.goto("./");
-  await page.locator(".hero__logo").waitFor({ state: "visible" });
-  await page.waitForTimeout(400);
   const box = await page.locator("[data-hero]").boundingBox();
   expect(box).toBeTruthy();
   const x = box!.x + box!.width / 2;
   await swipe(page, x, box!.y + box!.height * 0.72, box!.y + box!.height * 0.28);
 
   await page.waitForFunction(
-    () => {
-      const film = (window as unknown as { __film?: FilmAPI }).__film;
-      const ch = (window as unknown as { __chapter?: () => string }).__chapter?.();
-      return ch === "mood" || ch === "film" || !!(film && (film.playing || film.frame > 0));
-    },
+    () => (window as unknown as { __chapter?: () => string }).__chapter?.() === "mood",
     { timeout: 8_000 },
   );
+  await waitIdle(page);
+  // Stay on mood — no autoplay into the stills
+  await page.waitForTimeout(900);
+  const stillMood = await page.evaluate(() => (window as unknown as { __chapter: () => string }).__chapter());
+  expect(stillMood).toBe("mood");
+
+  const moodBox = await page.locator("[data-hero]").boundingBox();
+  await swipe(page, x, moodBox!.y + moodBox!.height * 0.72, moodBox!.y + moodBox!.height * 0.28);
   await page.waitForFunction(
-    () => {
-      const film = (window as unknown as { __film?: FilmAPI }).__film;
-      return !!film && (film.playing || film.frame > 2);
-    },
-    { timeout: 12_000 },
+    () => (window as unknown as { __chapter?: () => string }).__chapter?.() === "make",
+    { timeout: 8_000 },
   );
+  await waitIdle(page);
+  await expect(page.getByRole("heading", { name: /^the hold$/i })).toBeVisible();
+  await expect(page.getByText("01 / 07")).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${KEY}/03-touch-hold.png`, animations: "allow" });
+
+  const holdStill = await page.evaluate(() => (window as unknown as { __deck: DeckAPI }).__deck.still);
+  expect(holdStill).toBe(0);
+  await page.waitForTimeout(1200);
+  const stillHold = await page.evaluate(() => (window as unknown as { __deck: DeckAPI }).__deck.still);
+  expect(stillHold).toBe(0);
 });
 
-test("android context is a touch mobile device", async ({ page }) => {
+test("taps walk the stills; swipe back works; lineup has six items and no Halal", async ({ page }, info) => {
+  test.skip(info.project.name !== "android", "real-touch checks are the android project");
+  test.setTimeout(60_000);
+  mkdirSync(KEY, { recursive: true });
+  await page.goto("./");
+  await page.locator(".hero__logo").waitFor({ state: "visible" });
+  await page.waitForTimeout(400);
+
+  // Jump to Hold, then tap forward to Smash
+  await page.evaluate(() => {
+    (window as unknown as { __goChapter: (n: string, o?: { product?: number; immediate?: boolean }) => void }).__goChapter("make", { product: 0, immediate: true });
+  });
+  await page.waitForTimeout(300);
+  const makeBox = await page.locator("[data-make]").boundingBox();
+  expect(makeBox).toBeTruthy();
+  const x = makeBox!.x + makeBox!.width / 2;
+  const y = makeBox!.y + makeBox!.height * 0.55;
+  await page.touchscreen.tap(x, y);
+  await waitIdle(page);
+  await page.waitForFunction(() => (window as unknown as { __deck: DeckAPI }).__deck.still === 1, { timeout: 8_000 });
+  await page.touchscreen.tap(x, y);
+  await waitIdle(page);
+  await page.waitForFunction(() => (window as unknown as { __deck: DeckAPI }).__deck.still === 2, { timeout: 8_000 });
+  await expect(page.getByRole("heading", { name: /^the smash$/i })).toBeVisible();
+  await page.waitForTimeout(400);
+  /* smash is asserted, not filed — key7 keeps four stills */
+
+  // Swipe back should return to Drop
+  await swipe(page, x, makeBox!.y + makeBox!.height * 0.28, makeBox!.y + makeBox!.height * 0.72);
+  await waitIdle(page);
+  const back = await page.evaluate(() => (window as unknown as { __deck: DeckAPI }).__deck.still);
+  expect(back).toBe(1);
+
+  // Lineup is 6 items, last is Iced Milo, no Halal
+  await page.evaluate(() => {
+    (window as unknown as { __lineup: { go: (i: number, imm?: boolean) => void; count: number } }).__lineup.go(5, true);
+  });
+  await page.waitForTimeout(400);
+  const chapter = await page.evaluate(() => (window as unknown as { __chapter: () => string }).__chapter());
+  expect(chapter).toBe("lineup");
+  const count = await page.evaluate(() => (window as unknown as { __lineup: { count: number } }).__lineup.count);
+  expect(count).toBe(6);
+  await expect(page.getByText("06 / 06")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /iced/i })).toBeVisible();
+  await expect(page.getByText(/^halal$/i)).toHaveCount(0);
+  await page.screenshot({ path: `${KEY}/04-touch-lineup.png`, animations: "allow" });
+});
+
+test("android context is a touch mobile device", async ({ page }, info) => {
+  test.skip(info.project.name !== "android");
   const meta = await page.evaluate(() => ({
     maxTouch: navigator.maxTouchPoints,
     ua: navigator.userAgent,
@@ -138,5 +131,4 @@ test("android context is a touch mobile device", async ({ page }) => {
   expect(meta.maxTouch).toBeGreaterThan(0);
   expect(meta.ua).toContain("Android");
   expect(meta.dpr).toBeGreaterThanOrEqual(2);
-  expect(ANDROID_UA).toContain("Android");
 });

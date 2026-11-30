@@ -3,12 +3,11 @@ import { test, expect } from "@playwright/test";
 test("key sections render and the page does not overflow horizontally", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator(".hero__logo")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
-  await page.locator('.nav-desktop a[href="#visit"], [data-mobile-nav] a[href="#visit"]').first().evaluate((el) => {
-    /* desktop nav is display:none on mobile; click the first matching in the document via API or hash */
-    (el as HTMLAnchorElement).click();
+  await page.evaluate(() => {
+    const go = (window as unknown as { __goChapter?: (n: string, o?: { immediate?: boolean; product?: number }) => void }).__goChapter;
+    if (go) go("make", { product: 0, immediate: true });
   });
-  // Mobile header hides desktop nav; trigger Visit through the exposed chapter helper or hash handler
+  await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
   await page.evaluate(() => {
     const go = (window as unknown as { __goChapter?: (n: string) => void }).__goChapter;
     if (go) go("rest");
@@ -28,6 +27,8 @@ test("prefers-reduced-motion still shows the logo, hold, plate and visit details
   await expect(page.locator(".hero__logo")).toBeVisible();
   await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
   await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /nashville/i })).toBeVisible();
+  await expect(page.getByText(/^halal$/i)).toHaveCount(0);
   await page.locator("#visit").scrollIntoViewIfNeeded();
   await expect(page.getByText(/pure milo\. pure magic/i)).toBeVisible();
 });

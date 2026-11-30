@@ -69,11 +69,8 @@
             />
           </div>
           <p class="hero__scroll" data-hero-scroll>
-            <span class="hero__instruction" data-hero-instruction>Tap or swipe to cook</span>
-            <span class="hero__cue" aria-hidden="true">
-              <span class="hero__dot is-on" data-hero-dot></span>
-              <span class="hero__dot" data-hero-dot></span>
-            </span>
+            <span class="hero__instruction" data-hero-instruction>Swipe to cook</span>
+            <span class="hero__chevron" aria-hidden="true"></span>
           </p>
         </div>
         <div class="hero__mood" data-hero-mood aria-hidden="true">
@@ -94,16 +91,92 @@
             <span class="make__tick make__tick--br"></span>
           </div>
 
-          <img
-            class="make__poster"
-            data-film-poster
-            src="./images/film/m/000.webp"
-            width="540"
-            height="968"
-            alt=""
-            fetchpriority="high"
-          />
-          <canvas class="make__film" data-film width="540" height="968" role="img" aria-label="A film of a smash burger being made: the hold, the drop, the smash, the sear, the melt, the stack, and the plated double smash."></canvas>
+          <div class="make__stage">
+            <figure class="make__shot" data-shot="hold">
+              <img
+                class="make__img"
+                src="./images/make/01-hold-1080.webp"
+                srcset="./images/make/01-hold-720.webp 720w, ./images/make/01-hold-1080.webp 1080w, ./images/make/01-hold-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A gloved hand holds a raw smash-burger ball over a hot flat-top, steam rising."
+                fetchpriority="high" decoding="sync"
+              />
+            </figure>
+            <figure class="make__shot" data-shot="drop">
+              <img
+                class="make__img"
+                src="./images/make/02-drop-1080.webp"
+                srcset="./images/make/02-drop-720.webp 720w, ./images/make/02-drop-1080.webp 1080w, ./images/make/02-drop-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="The raw burger ball falling onto the hot iron."
+                loading="eager" decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot="smash">
+              <img
+                class="make__img"
+                src="./images/make/03-smash-1080.webp"
+                srcset="./images/make/03-smash-720.webp 720w, ./images/make/03-smash-1080.webp 1080w, ./images/make/03-smash-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A heavy press smashes the ball thin on the grill, smoke bursting up."
+                loading="eager" decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot="sear">
+              <img
+                class="make__img"
+                src="./images/make/04-sear-1080.webp"
+                srcset="./images/make/04-sear-720.webp 720w, ./images/make/04-sear-1080.webp 1080w, ./images/make/04-sear-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="The smashed patty sears on the iron, edges catching, smoke lifting."
+                loading="eager" decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot="melt">
+              <img
+                class="make__img"
+                src="./images/make/05-melt-1080.webp"
+                srcset="./images/make/05-melt-720.webp 720w, ./images/make/05-melt-1080.webp 1080w, ./images/make/05-melt-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="Cheese pulled over the seared patty on the grill."
+                loading="eager" decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot="stack">
+              <img
+                class="make__img"
+                src="./images/make/06-stack-1080.webp"
+                srcset="./images/make/06-stack-720.webp 720w, ./images/make/06-stack-1080.webp 1080w, ./images/make/06-stack-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="The burger being stacked with pickles, sauce and the bun."
+                loading="eager" decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot="plate">
+              <img
+                class="make__img"
+                src="./images/make/07-plate-1080.webp"
+                srcset="./images/make/07-plate-720.webp 720w, ./images/make/07-plate-1080.webp 1080w, ./images/make/07-plate-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A plated double smash burger, photographed as a generated still."
+                loading="eager" decoding="async"
+              />
+            </figure>
+          </div>
           <canvas class="make__fx" data-fx width="540" height="968" aria-hidden="true"></canvas>
 
           <div class="make__grade" aria-hidden="true">
@@ -111,6 +184,8 @@
             <div class="make__grain" style="background-image:url('./images/overlays/grain.webp')"></div>
             <img class="make__leak" data-leak src="./images/overlays/leak.webp" alt="" />
           </div>
+          <div class="make__smoke-veil" data-smoke-veil aria-hidden="true"></div>
+          <div class="make__sweep" data-sweep aria-hidden="true"></div>
 
           <p class="make__chip">Patyfy · The make</p>
           <div class="make__hud">
@@ -154,10 +229,8 @@
           <div class="make__progress" aria-hidden="true">
             <span class="make__progress-bar" data-progress-bar></span>
           </div>
-
-          <div class="make__sweep" data-sweep aria-hidden="true"></div>
-          <button type="button" class="make__ctrl" data-film-ctrl hidden>Skip</button>
-          <p class="make__hint" data-film-hint hidden>Swipe for the lineup</p>
+          <p class="make__count" data-make-count>01 / 07</p>
+          <p class="make__hint" data-make-hint hidden>Swipe for the lineup</p>
         </div>
       </section>
 
@@ -165,7 +238,7 @@
         <div class="showcase__pin">
           <p class="showcase__kicker">The lineup</p>
           <div class="showcase__pager" data-pager hidden>
-            <p class="showcase__count" data-count>01 / 07</p>
+            <p class="showcase__count" data-count>01 / 06</p>
             <div class="showcase__dots" data-dots role="tablist" aria-label="Lineup items"></div>
           </div>
 
@@ -263,13 +336,6 @@
             </div>
           </article>
 
-          <article class="drop drop--type drop--halal" data-drop data-from="right">
-            <div class="drop__shadow" aria-hidden="true"></div>
-            <div class="drop__card drop__card--badge">
-              <p class="eyebrow">Prepared with care</p>
-              <p class="halal__word">Halal</p>
-            </div>
-          </article>
         </div>
       </section>
 
@@ -297,7 +363,7 @@
     <footer class="site-footer">
       <img class="footer__logo" src="./images/logo-white-256.webp" width="72" height="72" alt="Patyfy" />
       <p>Patyfy · Taste that lingers</p>
-      <p class="credits">The making film was generated and retouched for this site — not shot in the Patyfy kitchen. Chicken loaded fries, churros, Milo and Iced Milo in the lineup are official Patyfy menu stills (watermarks removed). Nashville and Halal are typographic.</p>
+      <p class="credits">The making stills were generated and retouched for this site — not shot in the Patyfy kitchen. Chicken loaded fries, churros, Milo and Iced Milo in the lineup are official Patyfy menu stills (watermarks removed). Nashville is typographic.</p>
     </footer>
 
     <script type="module" src="/src/main.ts"></script>

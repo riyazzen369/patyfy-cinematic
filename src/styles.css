@@ -260,6 +260,19 @@ h2 span {
 .hero__instruction {
   letter-spacing: 0.2em;
 }
+.hero__chevron {
+  width: 10px;
+  height: 10px;
+  border-right: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.55);
+  transform: rotate(45deg);
+  animation: chevron-nudge 1.8s ease-in-out infinite;
+}
+@keyframes chevron-nudge {
+  0%, 100% { transform: rotate(45deg) translate3d(0, 0, 0); opacity: 0.7; }
+  50% { transform: rotate(45deg) translate3d(0, 5px, 0); opacity: 1; }
+}
+html.is-reduced .hero__chevron { animation: none; }
 .hero__cue {
   display: flex;
   gap: 0.45rem;
@@ -550,16 +563,29 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   inset: 0;
   margin: 0;
   opacity: 0;
-  will-change: opacity;
+  pointer-events: none;
+  will-change: transform, opacity;
+  overflow: hidden;
 }
-.make__shot:first-child { opacity: 1; }
+.make__shot.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
 .make__img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center center;
-  transform: translate3d(0, 0, 0) scale(1.12);
+  object-position: center 42%;
+  transform: scale(1.04);
+  transform-origin: 50% 42%;
   will-change: transform;
+}
+.make__shot.is-live .make__img {
+  animation: ken-burns 26s ease-in-out alternate infinite;
+}
+@keyframes ken-burns {
+  from { transform: scale(1.04) translate3d(0, 1.1%, 0); }
+  to { transform: scale(1.14) translate3d(-1.6%, -2.2%, 0); }
 }
 .make__scrim {
   position: absolute;
@@ -642,7 +668,6 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   opacity: 0;
   will-change: opacity, transform;
 }
-.make__copy:first-child { opacity: 1; filter: none; clip-path: none; }
 .make__copy h2 { margin: 0.15rem 0 0.4rem; }
 .make__progress {
   position: absolute;
@@ -662,6 +687,31 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   transform: scaleX(0);
   transform-origin: left center;
   will-change: transform;
+}
+.make__count {
+  position: absolute;
+  right: 1.25rem;
+  bottom: calc(1.35rem + env(safe-area-inset-bottom));
+  z-index: 7;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+}
+.make__smoke-veil {
+  position: absolute;
+  inset: -18% -12%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    url("./images/overlays/smoke.webp") center 60% / cover no-repeat,
+    radial-gradient(ellipse at 50% 70%, rgba(20, 12, 8, 0.35), transparent 70%);
+  mix-blend-mode: screen;
+  will-change: opacity, transform;
 }
 .make__tick {
   position: absolute;
@@ -727,7 +777,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   will-change: opacity, transform;
 }
 .make__hud { z-index: 5; }
-.make__chip, .make__progress, .make__tick, .make__frame { z-index: 6; }
+.make__chip, .make__progress, .make__count, .make__tick, .make__frame { z-index: 6; }
 .make__copy {
   filter: blur(10px);
 }
@@ -850,6 +900,12 @@ html.is-locked [data-mobile-nav] {
   height: 100svh;
   z-index: 20;
   overflow: hidden;
+}
+html.is-locked .hero:not(.is-active),
+html.is-locked .make:not(.is-active),
+html.is-locked .showcase:not(.is-active) {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .cook-veil {
@@ -1055,11 +1111,20 @@ html.is-locked [data-mobile-nav] {
   .scene__copy { position: absolute; }
   .make { height: auto; }
   .make__pin { position: relative; height: auto; min-height: 100dvh; }
+  .make__stage { position: relative; }
+  .make__shot {
+    position: relative;
+    height: 100dvh;
+    height: 100svh;
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto;
+  }
+  .make__img { animation: none !important; transform: none !important; }
   .make__fx, .make__grain, .make__leak, .make__progress, .make__tick,
-  .make__ctrl, .make__hint { display: none; }
+  .make__count, .make__hint, .make__smoke-veil { display: none; }
   .hero__mood, .hero__fx, .hero__embers, .make__sweep { display: none; }
-  .hero__dot { animation: none; }
-  .make__film { position: relative; }
+  .hero__dot, .hero__chevron { animation: none; }
   .make__copy {
     position: relative;
     left: auto;

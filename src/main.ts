@@ -7,8 +7,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const FILM_COUNT = 160;
-const BEATS = [0, 22, 44, 66, 88, 110, 132];
 const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-btn]");
 const mobileNav = document.querySelector<HTMLElement>("[data-mobile-nav]");
 
@@ -53,84 +51,17 @@ function sizeCanvas(canvas: HTMLCanvasElement, cssW: number, cssH: number) {
   return dpr;
 }
 
-class FilmScrub {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  frames: (HTMLImageElement | null)[];
-  target = 0;
-  dir: string;
-  ready = false;
-  cssW = 540;
-  cssH = 968;
-  dpr = 1;
-  private readyResolvers: Array<() => void> = [];
-
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext("2d", { alpha: false })!;
-    this.frames = Array(FILM_COUNT).fill(null);
-    const desktop = window.innerWidth >= 768;
-    this.dir = desktop ? "./images/film/d" : "./images/film/m";
-    this.cssW = desktop ? 720 : 540;
-    this.cssH = desktop ? 1290 : 968;
-    this.dpr = sizeCanvas(canvas, this.cssW, this.cssH);
-  }
-
-  whenReady() {
-    if (this.ready) return Promise.resolve();
-    return new Promise<void>((resolve) => this.readyResolvers.push(resolve));
-  }
-
-  async preload() {
-    const keys = [...BEATS, FILM_COUNT - 1];
-    await Promise.all(keys.map((i) => this.load(i)));
-    this.ready = true;
-    this.readyResolvers.splice(0).forEach((fn) => fn());
-    for (let i = 0; i < FILM_COUNT; i += 12) {
-      const batch: Promise<void>[] = [];
-      for (let j = i; j < Math.min(FILM_COUNT, i + 12); j++) {
-        if (!this.frames[j]) batch.push(this.load(j));
-      }
-      await Promise.all(batch);
-    }
-  }
-
-  async load(i: number) {
-    try {
-      this.frames[i] = await loadImage(`${this.dir}/${String(i).padStart(3, "0")}.webp`);
-    } catch {
-      /* keep null; draw() falls back */
-    }
-  }
-
-  nearest(i: number): HTMLImageElement | null {
-    const clamped = Math.max(0, Math.min(FILM_COUNT - 1, i));
-    if (this.frames[clamped]) return this.frames[clamped];
-    for (let d = 1; d < FILM_COUNT; d++) {
-      if (clamped - d >= 0 && this.frames[clamped - d]) return this.frames[clamped - d];
-      if (clamped + d < FILM_COUNT && this.frames[clamped + d]) return this.frames[clamped + d];
-    }
-    return null;
-  }
-
-  draw() {
-    const f = this.target;
-    const i0 = Math.floor(f);
-    const img0 = this.nearest(i0);
-    if (!img0) return;
-    const { cssW: w, cssH: h, ctx, dpr } = this;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.drawImage(img0, 0, 0, w, h);
-    const i1 = Math.min(FILM_COUNT - 1, i0 + 1);
-    const img1 = this.frames[i1];
-    const u = f - i0;
-    if (img1 && u > 0.04 && i1 !== i0) {
-      ctx.globalAlpha = u;
-      ctx.drawImage(img1, 0, 0, w, h);
-      ctx.globalAlpha = 1;
-    }
-  }
-}
+const STILLS = ["hold", "drop", "smash", "sear", "melt", "stack", "plate"] as const;
+type StillId = (typeof STILLS)[number];
+const STILL_DENSITY: Record<StillId, number> = {
+  hold: 0.22,
+  drop: 0.45,
+  smash: 0.92,
+  sear: 0.8,
+  melt: 0.7,
+  stack: 0.28,
+  plate: 0.12,
+};
 
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number };
 type Burst = { x: number; y: number; age: number; max: number; scale: number };
@@ -143,9 +74,9 @@ class SmokeFX {
   burst: HTMLImageElement[] = [];
   sparks: Spark[] = [];
   bursts: Burst[] = [];
-  progress = 0;
-  prevFrame = 0;
+  slide: StillId = "hold";
   time = 0;
+  sizzleAcc = 0;
   cssW = 540;
   cssH = 968;
   dpr = 1;
@@ -190,8 +121,7 @@ class SmokeFX {
 
   emitSparks(n: number) {
     const w = this.cssW, h = this.cssH;
-    const mobile = window.innerWidth < 768;
-    const count = mobile ? Math.min(n, 14) : n;
+    const count = window.innerWidth < 768 ? Math.min(n, 14) : n;
     for (let i = 0; i < count; i++) {
       this.sparks.push({
         x: w * (0.38 + Math.random() * 0.24),
@@ -205,42 +135,30 @@ class SmokeFX {
     }
   }
 
-  sync(frame: number) {
-    // Smash (44–65): a burst the moment the press lands, then pulses
-    if (this.prevFrame < 44 && frame >= 44) this.emitBurst();
-    if (frame >= 44 && frame < 66) {
-      if (Math.floor(frame / 3) !== Math.floor(this.prevFrame / 3)) this.emitBurst();
+  setSlide(id: StillId, burst = true) {
+    const changed = this.slide !== id;
+    this.slide = id;
+    if (!burst || !changed) return;
+    if (id === "smash") {
+      this.emitBurst();
+      this.emitBurst();
+    } else if (id === "sear") {
+      this.emitBurst();
+      this.emitSparks(10);
     }
-    // Extra sizzle through sear
-    if (frame >= 66 && frame < 88) {
-      if (Math.floor(frame) !== Math.floor(this.prevFrame) && Math.floor(frame) % 4 === 0) {
-        this.emitSparks(6);
-      }
-    }
-    this.prevFrame = frame;
-  }
-
-  inTransition(frame: number) {
-    for (const seg of FILM_SEGS) {
-      if (seg.ease !== "none" && frame >= seg.from && frame < seg.to) return true;
-    }
-    return false;
-  }
-
-  density(frame: number) {
-    // Slow dissolves push a heavier veil of smoke
-    if (this.inTransition(frame)) return 0.86;
-    if (frame < 18) return 0.18;
-    if (frame < 44) return 0.42;
-    if (frame < 66) return 0.92; // smash
-    if (frame < 88) return 0.8;
-    if (frame < 110) return 0.7;
-    if (frame < 132) return 0.22;
-    return 0.1;
   }
 
   tick(dt: number) {
     this.time += dt;
+    if (this.slide === "sear") {
+      this.sizzleAcc += dt;
+      if (this.sizzleAcc > 0.38) {
+        this.sizzleAcc = 0;
+        this.emitSparks(6);
+      }
+    } else {
+      this.sizzleAcc = 0;
+    }
     for (const b of this.bursts) b.age += dt;
     this.bursts = this.bursts.filter((b) => b.age < b.max);
     for (const s of this.sparks) {
@@ -258,8 +176,7 @@ class SmokeFX {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const frame = this.progress * (FILM_COUNT - 1);
-    const dens = this.density(frame);
+    const dens = STILL_DENSITY[this.slide];
     const t = this.time;
 
     const drawLayer = (
@@ -279,9 +196,8 @@ class SmokeFX {
       ctx.drawImage(img, x - dw / 2, y - dh * 0.7, dw, dh);
     };
 
-    // Independent drift — not locked to the film camera
     const driftX = Math.sin(t * 0.23) * w * 0.04;
-    const rise = ((t * 28) % (h * 0.25));
+    const rise = (t * 28) % (h * 0.25);
     drawLayer(this.smoke, w * 0.5 + driftX, h * 0.62 - rise * 0.35, 1.35, dens * 0.55, 0);
     drawLayer(this.smoke, w * 0.38 - driftX * 0.6, h * 0.7 - rise * 0.2, 1.15, dens * 0.4, 4);
     drawLayer(this.steam, w * 0.52 + driftX * 0.4, h * 0.58 - rise * 0.7, 1.05, dens * 0.5, 2);
@@ -310,54 +226,6 @@ class SmokeFX {
     ctx.globalAlpha = 1;
   }
 }
-
-const FILM_SEGS: { from: number; to: number; dur: number; ease: string }[] = [
-  { from: 0, to: 14, dur: 4.2, ease: "none" },
-  { from: 14, to: 22, dur: 1.2, ease: "sine.inOut" },
-  { from: 22, to: 36, dur: 3.4, ease: "none" },
-  { from: 36, to: 44, dur: 1.2, ease: "sine.inOut" },
-  { from: 44, to: 58, dur: 4.0, ease: "none" },
-  { from: 58, to: 66, dur: 1.2, ease: "sine.inOut" },
-  { from: 66, to: 80, dur: 3.4, ease: "none" },
-  { from: 80, to: 88, dur: 1.2, ease: "sine.inOut" },
-  { from: 88, to: 102, dur: 3.4, ease: "none" },
-  { from: 102, to: 110, dur: 1.2, ease: "sine.inOut" },
-  { from: 110, to: 124, dur: 2.8, ease: "none" },
-  { from: 124, to: 132, dur: 1.2, ease: "sine.inOut" },
-  { from: 132, to: 159, dur: 4.2, ease: "none" },
-];
-const FILM_DURATION = FILM_SEGS.reduce((sum, seg) => sum + seg.dur, 0);
-
-function frameToTime(frame: number) {
-  let t = 0;
-  for (const seg of FILM_SEGS) {
-    if (frame <= seg.to) {
-      const span = seg.to - seg.from || 1;
-      return t + ((frame - seg.from) / span) * seg.dur;
-    }
-    t += seg.dur;
-  }
-  return FILM_DURATION;
-}
-
-function timeToFrame(time: number) {
-  let t = 0;
-  for (const seg of FILM_SEGS) {
-    if (time <= t + seg.dur) {
-      const u = (time - t) / seg.dur;
-      return seg.from + u * (seg.to - seg.from);
-    }
-    t += seg.dur;
-  }
-  return FILM_COUNT - 1;
-}
-
-function beatIndex(frame: number) {
-  let idx = 0;
-  for (let i = 0; i < BEATS.length; i++) if (frame >= BEATS[i]) idx = i;
-  return idx;
-}
-
 
 class MoodFX {
   canvas: HTMLCanvasElement;
@@ -424,7 +292,7 @@ class MoodFX {
   }
 }
 
-type Chapter = "hero" | "mood" | "film" | "lineup" | "rest";
+type Chapter = "hero" | "mood" | "make" | "lineup" | "rest";
 
 if (reduced) {
   document.documentElement.classList.add("is-reduced");
@@ -448,74 +316,52 @@ function initMotion() {
   gsap.ticker.lagSmoothing(0);
   lenis.stop();
 
+  document.documentElement.classList.add("is-locked");
+
   const hero = document.querySelector<HTMLElement>("[data-hero]");
   const make = document.querySelector<HTMLElement>("[data-make]");
   const showcase = document.querySelector<HTMLElement>("[data-showcase]");
   const story = document.querySelector<HTMLElement>("#story");
-  const filmCanvas = document.querySelector<HTMLCanvasElement>("[data-film]");
   const fxCanvas = document.querySelector<HTMLCanvasElement>("[data-fx]");
-  const ctrlBtn = document.querySelector<HTMLButtonElement>("[data-film-ctrl]");
-  const hintEl = document.querySelector<HTMLElement>("[data-film-hint]");
-  const pager = document.querySelector<HTMLElement>("[data-pager]");
-  const countEl = document.querySelector<HTMLElement>("[data-count]");
-  const dotsWrap = document.querySelector<HTMLElement>("[data-dots]");
   const moodEl = document.querySelector<HTMLElement>("[data-hero-mood]");
   const heroFxCanvas = document.querySelector<HTMLCanvasElement>("[data-hero-fx]");
   const instructionEl = document.querySelector<HTMLElement>("[data-hero-instruction]");
-  const heroDots = Array.from(document.querySelectorAll<HTMLElement>("[data-hero-dot]"));
-  const sweep = document.querySelector<HTMLElement>("[data-sweep]");
   const embersWrap = document.querySelector<HTMLElement>("[data-hero-embers]");
+  const copies = Array.from(document.querySelectorAll<HTMLElement>(".make__copy[data-copy]"));
+  const shots = Array.from(document.querySelectorAll<HTMLElement>("[data-shot]"));
+  const progressBar = document.querySelector<HTMLElement>("[data-progress-bar]");
+  const makeCount = document.querySelector<HTMLElement>("[data-make-count]");
+  const makeHint = document.querySelector<HTMLElement>("[data-make-hint]");
+  const sweep = document.querySelector<HTMLElement>("[data-sweep]");
+  const smokeVeil = document.querySelector<HTMLElement>("[data-smoke-veil]");
+  const veil = document.querySelector<HTMLElement>("[data-veil]");
+  const pager = document.querySelector<HTMLElement>("[data-pager]");
+  const countEl = document.querySelector<HTMLElement>("[data-count]");
+  const dotsWrap = document.querySelector<HTMLElement>("[data-dots]");
+  const items = showcase ? Array.from(showcase.querySelectorAll<HTMLElement>("[data-drop]")) : [];
+  const stages = [hero, make, showcase].filter(Boolean) as HTMLElement[];
+
+  const fx = fxCanvas ? new SmokeFX(fxCanvas) : null;
+  const moodFx = heroFxCanvas ? new MoodFX(heroFxCanvas) : null;
 
   let chapter: Chapter = "hero";
-  let cooldown = false;
-  let cookStarting = false;
+  let makeIndex = 0;
+  let makeBusy = false;
+  let moodBusy = false;
   let moodTl: gsap.core.Timeline | null = null;
-  let filmPlaying = false;
-  let filmEnded = false;
-  let filmTime = 0;
-  let filmTl: gsap.core.Timeline | null = null;
-  let copyIdx = 0;
   let lineupIndex = 0;
   let lineupBusy = false;
   let shownLineup = false;
+  let cooldown = false;
 
-  const film = filmCanvas ? new FilmScrub(filmCanvas) : null;
-  const fx = fxCanvas ? new SmokeFX(fxCanvas) : null;
-  const moodFx = heroFxCanvas ? new MoodFX(heroFxCanvas) : null;
-  const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
-  const bar = make?.querySelector<HTMLElement>("[data-progress-bar]");
-  const leak = make?.querySelector<HTMLElement>("[data-leak]");
-  const poster = make?.querySelector<HTMLElement>("[data-film-poster]");
-  const items = showcase ? Array.from(showcase.querySelectorAll<HTMLElement>("[data-drop]")) : [];
-
-  const veil = document.querySelector<HTMLElement>("[data-veil]");
-  const stages = [hero, make, showcase].filter(Boolean) as HTMLElement[];
-
-  const api = {
-    play: (from = 0) => playFilm(from),
-    skip: () => skipFilm(),
-    replay: () => replayFilm(),
-    seekTime: (t: number) => seekTime(t),
-    seekFrame: (f: number) => seekTime(frameToTime(f)),
-    timeScale: (n: number) => {
-      if (filmTl) filmTl.timeScale(n);
-    },
-    start: () => startCook(),
-    duration: FILM_DURATION,
-    time: 0,
-    frame: 0,
-    playing: false,
-    ended: false,
-    ready: false,
-  };
-  const apiLineup = {
-    go: (i: number, immediate = false) => goProduct(i, immediate),
+  const apiLineup = { go: (i: number, immediate = false) => goProduct(i, immediate), index: 0, count: items.length, busy: false };
+  const apiDeck = {
+    go: (slide: number, immediate = false) => goSlide(slide, immediate),
     index: 0,
-    count: items.length,
+    count: 2 + STILLS.length,
     busy: false,
+    still: 0,
   };
-
-  document.documentElement.classList.add("is-locked");
 
   function setLocked(on: boolean) {
     document.documentElement.classList.toggle("is-locked", on);
@@ -539,168 +385,182 @@ function initMotion() {
     else window.scrollTo(0, y);
   }
 
+  function pulse() {
+    cooldown = true;
+    window.setTimeout(() => {
+      cooldown = false;
+    }, 420);
+  }
+
+  function deckIndex() {
+    if (chapter === "hero") return 0;
+    if (chapter === "mood") return 1;
+    if (chapter === "make") return 2 + makeIndex;
+    if (chapter === "lineup") return 2 + STILLS.length + lineupIndex;
+    return 2 + STILLS.length + items.length;
+  }
+
+  function syncDeck() {
+    apiDeck.index = deckIndex();
+    apiDeck.still = chapter === "make" ? makeIndex : -1;
+    apiDeck.busy = makeBusy || moodBusy || lineupBusy;
+  }
+
+  async function ensureShot(i: number) {
+    const img = shots[i]?.querySelector("img");
+    if (!img) return;
+    if (!img.complete || !img.naturalWidth) {
+      await new Promise<void>((resolve, reject) => {
+        img.addEventListener("load", () => resolve(), { once: true });
+        img.addEventListener("error", () => reject(new Error("still failed")), { once: true });
+        if (img.complete && img.naturalWidth) resolve();
+        else img.src = img.src;
+      }).catch(() => undefined);
+    }
+    await img.decode?.().catch(() => undefined);
+  }
+
+  function preloadStills() {
+    void (async () => {
+      for (let i = 0; i < shots.length; i++) await ensureShot(i);
+    })();
+  }
+
   function applyCopy(i: number, immediate = false) {
-    if (!copies.length) return;
-    i = Math.max(0, Math.min(copies.length - 1, i));
-    if (i === copyIdx && !immediate) return;
-    const prev = copyIdx;
-    copyIdx = i;
-    if (immediate) {
-      gsap.set(copies, { opacity: 0, y: 28, filter: "blur(10px)", clipPath: "inset(85% 0 0 0)" });
-      gsap.set(copies[i], { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)" });
-      return;
-    }
-    if (copies[prev] && prev !== i) {
-      gsap.to(copies[prev], { opacity: 0, y: -18, filter: "blur(8px)", duration: 0.32, ease: "power2.in", overwrite: "auto" });
-    }
-    gsap.fromTo(
-      copies[i],
-      { opacity: 0, y: 28, filter: "blur(10px)", clipPath: "inset(85% 0 0 0)" },
-      { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)", duration: 0.55, ease: "power2.out", overwrite: "auto" },
-    );
-  }
-
-  function applyFilmVisual(time: number, immediateCopy = false) {
-    filmTime = Math.max(0, Math.min(FILM_DURATION, time));
-    const f = timeToFrame(filmTime);
-    if (film) film.target = f;
-    if (fx) {
-      fx.progress = filmTime / FILM_DURATION;
-      fx.sync(f);
-    }
-    if (bar) gsap.set(bar, { scaleX: filmTime / FILM_DURATION });
-    if (leak) {
-      const p = filmTime / FILM_DURATION;
-      const opac = p < 0.15 ? 0.1 : p < 0.3 ? 0.16 : p < 0.45 ? 0.22 : p < 0.6 ? 0.32 : p < 0.75 ? 0.28 : p < 0.88 ? 0.12 : 0.08;
-      gsap.set(leak, { opacity: opac });
-    }
-    applyCopy(beatIndex(f), immediateCopy);
-    if (sweep && fx) {
-      if (fx.inTransition(f)) {
-        const seg = FILM_SEGS.find((s) => s.ease !== "none" && f >= s.from && f <= s.to);
-        const u = seg ? (f - seg.from) / (seg.to - seg.from || 1) : 0;
-        sweep.style.opacity = String(Math.sin(u * Math.PI) * 0.28);
-        sweep.style.transform = `translate3d(${(-36 + u * 80).toFixed(2)}%, 0, 0)`;
+    copies.forEach((el, n) => {
+      gsap.killTweensOf(el);
+      if (n === i) {
+        if (immediate) gsap.set(el, { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0% 0% 0%)" });
+        else {
+          gsap.set(el, { opacity: 0, y: 18, filter: "blur(10px)", clipPath: "inset(18% 0% 0% 0%)" });
+          gsap.to(el, { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power2.out", delay: 0.35 });
+        }
       } else {
-        sweep.style.opacity = "0";
+        if (immediate) gsap.set(el, { opacity: 0, y: 12, filter: "blur(8px)" });
+        else gsap.to(el, { opacity: 0, y: -8, filter: "blur(8px)", duration: 0.35, ease: "power1.in" });
       }
-    }
-    api.time = filmTime;
-    api.frame = f;
-    api.ready = !!film?.ready;
+    });
   }
 
-  function setFilmChrome() {
-    if (!ctrlBtn || !hintEl) return;
-    if (chapter !== "film") {
-      ctrlBtn.hidden = true;
-      hintEl.hidden = true;
-      return;
+  function updateMakeChrome(i: number, immediate = false) {
+    const n = STILLS.length;
+    if (makeCount) makeCount.textContent = `${String(i + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}`;
+    if (progressBar) {
+      const x = (i + 1) / n;
+      if (immediate) gsap.set(progressBar, { scaleX: x });
+      else gsap.to(progressBar, { scaleX: x, duration: 0.8, ease: "power2.out" });
     }
-    if (filmPlaying) {
-      ctrlBtn.hidden = false;
-      ctrlBtn.textContent = "Skip";
-      hintEl.hidden = true;
-    } else if (filmEnded) {
-      ctrlBtn.hidden = false;
-      ctrlBtn.textContent = "Replay";
-      hintEl.hidden = false;
-    } else {
-      ctrlBtn.hidden = true;
-      hintEl.hidden = true;
+    if (makeHint) makeHint.hidden = i !== n - 1;
+  }
+
+  function playSweep() {
+    if (sweep) {
+      gsap.killTweensOf(sweep);
+      gsap.fromTo(
+        sweep,
+        { x: "-35%", opacity: 0 },
+        { x: "42%", opacity: 0.95, duration: 0.7, ease: "power2.out" },
+      );
+      gsap.to(sweep, { opacity: 0, duration: 0.55, delay: 0.55, ease: "power2.in" });
+    }
+    if (smokeVeil) {
+      gsap.killTweensOf(smokeVeil);
+      gsap.fromTo(smokeVeil, { opacity: 0, y: 20 }, { opacity: 0.72, y: 0, duration: 0.45, ease: "power2.out" });
+      gsap.to(smokeVeil, { opacity: 0, y: -24, duration: 0.85, delay: 0.5, ease: "power2.in" });
     }
   }
 
-  function killFilmTl() {
-    filmTl?.kill();
-    filmTl = null;
-    filmPlaying = false;
-    api.playing = false;
+  function settleShot(el: HTMLElement, on: boolean) {
+    el.classList.toggle("is-on", on);
+    el.classList.toggle("is-live", on);
+    gsap.set(el, { y: 0, scale: 1, opacity: on ? 1 : 0 });
   }
 
-  function playFilm(fromTime = 0) {
-    if (!make || !film) return;
-    chapter = "film";
+  async function goMake(i: number, immediate = false) {
+    if (!make || !shots.length) return;
+    i = Math.max(0, Math.min(STILLS.length - 1, i));
+    if (makeBusy && !immediate) return;
+    const from = chapter === "make" ? makeIndex : (i === 0 ? -1 : i);
+    const dir = i >= from ? 1 : -1;
+    chapter = "make";
     setLocked(true);
     setStage(make);
     scrollToEl(make, true);
-    killFilmTl();
-    filmEnded = false;
-    api.ended = false;
-    applyFilmVisual(fromTime, true);
-    filmPlaying = true;
-    api.playing = true;
-    setFilmChrome();
+    if (moodFx) moodFx.active = false;
 
-    const remaining = FILM_SEGS.reduce<{ from: number; to: number; dur: number; ease: string; start: number }[]>((acc, seg) => {
-      const start = acc.length ? acc[acc.length - 1].start + acc[acc.length - 1].dur : 0;
-      acc.push({ ...seg, start });
-      return acc;
-    }, []).filter((seg) => fromTime < seg.start + seg.dur);
+    const img = shots[i]?.querySelector("img");
+    const pending = !!(img && (!img.complete || !img.naturalWidth));
+    if (pending) showVeil(true);
+    try {
+      await ensureShot(i);
+      void ensureShot(Math.min(STILLS.length - 1, i + 1));
+    } finally {
+      showVeil(false);
+    }
 
-    const proxy = { t: fromTime };
-    filmTl = gsap.timeline({
-      onUpdate: () => applyFilmVisual(proxy.t, false),
+    if (immediate) {
+      shots.forEach((el, n) => settleShot(el, n === i));
+      applyCopy(i, true);
+      updateMakeChrome(i, true);
+      fx?.setSlide(STILLS[i], false);
+      makeIndex = i;
+      makeBusy = false;
+      syncDeck();
+      return;
+    }
+
+    makeBusy = true;
+    syncDeck();
+    playSweep();
+    const incoming = shots[i];
+    const outgoing = from >= 0 && from !== i ? shots[from] : null;
+    incoming.classList.add("is-on");
+    incoming.classList.remove("is-live");
+    const yIn = dir >= 0 ? -Math.min(window.innerHeight * 0.2, 180) : Math.min(window.innerHeight * 0.14, 120);
+    gsap.killTweensOf(incoming);
+    gsap.set(incoming, { y: yIn, scale: 1.04, opacity: 0 });
+    if (outgoing) {
+      outgoing.classList.remove("is-live");
+      gsap.killTweensOf(outgoing);
+      gsap.to(outgoing, {
+        y: dir >= 0 ? 36 : -40,
+        opacity: 0,
+        scale: 0.98,
+        duration: 0.7,
+        ease: "power2.inOut",
+        onComplete: () => outgoing.classList.remove("is-on"),
+      });
+    }
+    const tl = gsap.timeline({
       onComplete: () => {
-        filmPlaying = false;
-        filmEnded = true;
-        api.playing = false;
-        api.ended = true;
-        applyFilmVisual(FILM_DURATION, false);
-        setFilmChrome();
-        window.setTimeout(() => {
-          if (chapter === "film" && filmEnded && !filmPlaying) goProduct(0);
-        }, 900);
+        incoming.classList.add("is-live");
+        makeBusy = false;
+        syncDeck();
       },
     });
-
-    remaining.forEach((seg, i) => {
-      const segOrigin = fromTime > seg.start ? fromTime : seg.start;
-      const startFrame = timeToFrame(segOrigin);
-      const destT = seg.start + seg.dur;
-      const dur = Math.max(0.01, destT - segOrigin);
-      // If we resume mid-segment, ease linearly for the remainder
-      const ease = fromTime > seg.start ? "none" : seg.ease;
-      if (i === 0) proxy.t = segOrigin;
-      filmTl!.to(proxy, { t: destT, duration: dur, ease }, i === 0 ? 0 : ">");
-      void startFrame;
-    });
+    tl.to(incoming, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0.08)
+      .to(incoming, { y: 0, scale: 1, duration: 1.25, ease: "power3.out" }, 0)
+      .to(incoming, { y: 10, duration: 0.28, ease: "power1.out" }, 1.18)
+      .to(incoming, { y: 0, duration: 0.42, ease: "power2.out" }, 1.46);
+    applyCopy(i, false);
+    updateMakeChrome(i, false);
+    fx?.setSlide(STILLS[i], true);
+    makeIndex = i;
+    syncDeck();
   }
 
-  function skipFilm() {
-    if (chapter !== "film") return;
-    killFilmTl();
-    filmEnded = true;
-    api.ended = true;
-    applyFilmVisual(FILM_DURATION, true);
-    setFilmChrome();
-  }
-
-  function replayFilm() {
-    playFilm(0);
-  }
-
-  function seekTime(t: number) {
-    killFilmTl();
-    const atEnd = t >= FILM_DURATION - 0.001;
-    filmEnded = atEnd;
-    api.ended = atEnd;
-    applyFilmVisual(t, true);
-    setFilmChrome();
-  }
-
-  // Hero load-in — logo stays put until the first swipe
   const logo = hero?.querySelector("[data-hero-logo]");
   const kicker = hero?.querySelector("[data-hero-kicker]");
   const scrollCue = hero?.querySelector("[data-hero-scroll]");
+  let heroIntroTl: gsap.core.Timeline | null = null;
   if (hero && logo) {
     gsap.set(logo, { scale: 0.86, opacity: 0 });
     gsap.set([kicker, scrollCue], { opacity: 0, y: 12 });
     if (moodEl) gsap.set(moodEl, { opacity: 0 });
-    const intro = gsap.timeline({ defaults: { ease: "power2.out" } });
-    intro.to(logo, { scale: 1, opacity: 1, duration: 1.15 }, 0.1);
-    if (kicker) intro.to(kicker, { opacity: 1, y: 0, duration: 0.6 }, 0.45);
-    if (scrollCue) intro.to(scrollCue, { opacity: 1, y: 0, duration: 0.55 }, 0.7);
+    heroIntroTl = gsap.timeline({ defaults: { ease: "power2.out" } });
+    heroIntroTl.to(logo, { scale: 1, opacity: 1, duration: 1.15 }, 0.1);
+    if (kicker) heroIntroTl.to(kicker, { opacity: 1, y: 0, duration: 0.6 }, 0.45);
+    if (scrollCue) heroIntroTl.to(scrollCue, { opacity: 1, y: 0, duration: 0.55 }, 0.7);
   }
 
   if (embersWrap && !embersWrap.childElementCount) {
@@ -714,20 +574,20 @@ function initMotion() {
     }
   }
 
-  function setHeroDots(step: 0 | 1) {
-    heroDots.forEach((d, i) => d.classList.toggle("is-on", i === step));
-  }
-
   function resetHeroVisual() {
     moodTl?.kill();
     moodTl = null;
+    moodBusy = false;
     if (moodFx) moodFx.active = false;
     hero?.classList.remove("is-mood");
     if (moodEl) gsap.set(moodEl, { opacity: 0 });
     if (logo) gsap.set(logo, { scale: 1, opacity: 1, filter: "none" });
     if (kicker) gsap.set(kicker, { opacity: 1, y: 0 });
-    if (instructionEl) instructionEl.textContent = "Tap or swipe to cook";
-    setHeroDots(0);
+    if (instructionEl) {
+      instructionEl.textContent = "Swipe to cook";
+      gsap.set(instructionEl, { opacity: 1 });
+    }
+    if (scrollCue) gsap.set(scrollCue, { opacity: 1, y: 0 });
   }
 
   function settleMoodVisual() {
@@ -738,12 +598,16 @@ function initMotion() {
     if (moodEl) gsap.set(moodEl, { opacity: 1 });
     if (logo) gsap.set(logo, { scale: 1.1, opacity: 0, filter: "none" });
     if (kicker) gsap.set(kicker, { opacity: 0, y: -10 });
-    if (instructionEl) instructionEl.textContent = "Tap or swipe to cook";
-    setHeroDots(1);
+    if (instructionEl) {
+      instructionEl.textContent = "Swipe to cook";
+      gsap.set(instructionEl, { opacity: 1 });
+    }
+    if (scrollCue) gsap.set(scrollCue, { opacity: 1, y: 0 });
   }
 
   function playMood(immediate = false): Promise<void> {
     if (!hero) return Promise.resolve();
+    heroIntroTl?.kill();
     chapter = "mood";
     setLocked(true);
     setStage(hero);
@@ -751,56 +615,41 @@ function initMotion() {
     moodTl?.kill();
     hero.classList.add("is-mood");
     if (immediate) {
+      moodBusy = false;
       settleMoodVisual();
+      syncDeck();
       return Promise.resolve();
     }
     if (moodFx) {
       moodFx.active = true;
       if (moodFx.time < 0.2) moodFx.time = 0.6;
     }
-    setHeroDots(1);
+    moodBusy = true;
+    syncDeck();
     return new Promise((resolve) => {
       moodTl = gsap.timeline({
         onComplete: () => {
           settleMoodVisual();
+          moodBusy = false;
+          syncDeck();
           resolve();
         },
       });
       if (moodEl) moodTl.to(moodEl, { opacity: 1, duration: 2.4, ease: "power2.inOut" }, 0);
-      if (logo) {
-        moodTl.to(logo, { scale: 1.1, opacity: 0, duration: 3.1, ease: "power2.inOut" }, 0.15);
-      }
+      if (logo) moodTl.to(logo, { scale: 1.1, opacity: 0, duration: 3.1, ease: "power2.inOut" }, 0.15);
       if (kicker) moodTl.to(kicker, { opacity: 0, y: -10, duration: 1.4, ease: "power2.in" }, 0.2);
       if (instructionEl) {
-        moodTl.to(instructionEl, { opacity: 0, duration: 0.5, ease: "power2.in" }, 2.2);
+        moodTl.to(instructionEl, { opacity: 0, duration: 0.45, ease: "power2.in" }, 1.8);
+        moodTl.add(() => {
+          instructionEl.textContent = "Swipe to cook";
+        });
+        moodTl.to(instructionEl, { opacity: 1, duration: 0.55, ease: "power2.out" });
       }
-      // Hard cap so the film starts even if a tween hangs
-      moodTl.to({}, { duration: 0.2 }, 3.0);
+      moodTl.to({}, { duration: 0.15 }, 3.1);
     });
   }
 
-  async function startCook() {
-    if (cookStarting || filmPlaying) return;
-    if (chapter === "film" && !filmEnded) return;
-    if (chapter === "lineup" || chapter === "rest") return;
-    cookStarting = true;
-    setLocked(true);
-    showVeil(!!film && !film.ready);
-    try {
-      const intro = playMood(false);
-      const ready = film ? film.whenReady() : Promise.resolve();
-      await Promise.all([intro, ready]);
-      showVeil(false);
-      if (moodFx) moodFx.active = false;
-      playFilm(0);
-    } finally {
-      showVeil(false);
-      cookStarting = false;
-    }
-  }
-
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
-
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
     const x0 = from * Math.min(window.innerWidth * 0.92, 560);
     const y0 = -window.innerHeight * 0.46;
@@ -824,7 +673,6 @@ function initMotion() {
         .to(shadow, { opacity: 0.5, scaleX: 1, duration: 0.18, ease: "power2.in" }, 1.48)
         .to(shadow, { opacity: 0.48, scaleX: 1, duration: 0.28, ease: "power2.out" }, 1.66);
     }
-    // total 1.94s — damped spring, 3 diminishing bounces
   }
 
   function exitOut(el: HTMLElement, onDone?: () => void) {
@@ -896,6 +744,7 @@ function initMotion() {
       apiLineup.index = i;
       apiLineup.busy = false;
       updatePager();
+      syncDeck();
       return;
     }
 
@@ -908,6 +757,7 @@ function initMotion() {
       apiLineup.index = i;
       apiLineup.busy = false;
       updatePager();
+      syncDeck();
     };
 
     if (prev >= 0 && prev !== i) {
@@ -919,72 +769,71 @@ function initMotion() {
     lineupIndex = i;
     apiLineup.index = i;
     updatePager();
+    syncDeck();
   }
 
   function goHero() {
-    killFilmTl();
-    filmPlaying = false;
-    api.playing = false;
     chapter = "hero";
     setLocked(true);
     if (pager) pager.hidden = true;
-    setFilmChrome();
     resetHeroVisual();
     setStage(hero);
     scrollToEl(hero, true);
+    syncDeck();
   }
 
-  function goMood(immediate = false) {
-    killFilmTl();
-    filmPlaying = false;
-    api.playing = false;
-    if (pager) pager.hidden = true;
-    setFilmChrome();
-    setLocked(true);
-    scrollToEl(hero, true);
-    playMood(immediate);
-  }
-
-  function goFilmEnded() {
-    chapter = "film";
-    setLocked(true);
-    if (pager) pager.hidden = true;
-    if (!filmEnded && filmTime <= 0) {
-      playFilm(0);
-      return;
-    }
-    if (!filmEnded) skipFilm();
-    setFilmChrome();
-    setStage(make);
-    scrollToEl(make, true);
-  }
-
-  function goRest(anchor?: HTMLElement | null) {
+  function goRest(anchor?: HTMLElement) {
     chapter = "rest";
     if (pager) pager.hidden = true;
-    setFilmChrome();
     setStage(null);
     setLocked(false);
     scrollToEl(anchor ?? story, false);
+    syncDeck();
+  }
+
+  function goSlide(slide: number, immediate = false) {
+    if (slide <= 0) goHero();
+    else if (slide === 1) void playMood(immediate);
+    else if (slide < 2 + STILLS.length) void goMake(slide - 2, immediate);
+    else goProduct(slide - (2 + STILLS.length), immediate);
   }
 
   function intent(dir: 1 | -1) {
     if (cooldown) return;
-    if (chapter === "hero" || chapter === "mood") {
+    if (chapter === "hero") {
       if (dir === 1) {
         pulse();
-        void startCook();
+        void playMood(false);
       }
       return;
     }
-    if (chapter === "film") {
-      if (filmPlaying) return;
+    if (chapter === "mood") {
+      if (moodBusy) return;
       if (dir === 1) {
         pulse();
-        goProduct(0);
+        void goMake(0);
       } else {
         pulse();
-        goMood(true);
+        goHero();
+      }
+      return;
+    }
+    if (chapter === "make") {
+      if (makeBusy) return;
+      if (dir === 1) {
+        if (makeIndex < STILLS.length - 1) {
+          pulse();
+          void goMake(makeIndex + 1);
+        } else {
+          pulse();
+          goProduct(0);
+        }
+      } else if (makeIndex > 0) {
+        pulse();
+        void goMake(makeIndex - 1);
+      } else {
+        pulse();
+        void playMood(true);
       }
       return;
     }
@@ -996,24 +845,17 @@ function initMotion() {
           goProduct(lineupIndex + 1);
         } else {
           pulse();
-          goRest(story);
+          goRest();
         }
       } else if (lineupIndex > 0) {
         pulse();
         goProduct(lineupIndex - 1);
       } else {
         pulse();
-        goFilmEnded();
+        void goMake(STILLS.length - 1, true);
       }
       return;
     }
-  }
-
-  function pulse() {
-    cooldown = true;
-    window.setTimeout(() => {
-      cooldown = false;
-    }, 480);
   }
 
   let wheelAcc = 0;
@@ -1030,10 +872,8 @@ function initMotion() {
         }
         return;
       }
-      // preventDefault only on wheel so the page does not fight the locked body;
-      // touch uses passive listeners and never calls this.
       e.preventDefault();
-      if (filmPlaying || lineupBusy || cooldown || cookStarting) return;
+      if (makeBusy || lineupBusy || moodBusy || cooldown) return;
       wheelAcc += e.deltaY;
       if (Math.abs(wheelAcc) < 48) return;
       const dir: 1 | -1 = wheelAcc > 0 ? 1 : -1;
@@ -1043,13 +883,11 @@ function initMotion() {
     { passive: false },
   );
 
-  // Pointer + touch (all passive). Taps and swipes both start the film on the hero.
-  // Do not use scroll events: the body is overflow-locked.
   let ptrX = 0;
   let ptrY = 0;
   let ptrDown = false;
   let lastGestureAt = 0;
-  const ignoreSel = "button, a, [data-mobile-nav], [data-film-ctrl], [data-pager], input, textarea";
+  const ignoreSel = "button, a, [data-mobile-nav], [data-pager], input, textarea";
 
   function shouldIgnore(target: EventTarget | null) {
     return !!(target as HTMLElement | null)?.closest(ignoreSel);
@@ -1072,10 +910,7 @@ function initMotion() {
     let dir: 1 | -1 = 1;
     if (dist >= 24) {
       dir = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 1 : -1) : dx < 0 ? 1 : -1;
-      // Any swipe on the hero starts the film (forward).
-      if (chapter === "hero" || chapter === "mood") dir = 1;
     } else {
-      // Tap — always advance / start cooking
       dir = 1;
     }
     if (chapter === "rest") {
@@ -1109,7 +944,6 @@ function initMotion() {
     { passive: true },
   );
   document.addEventListener("pointercancel", () => { ptrDown = false; }, { passive: true });
-
   document.addEventListener(
     "touchstart",
     (e) => {
@@ -1119,14 +953,7 @@ function initMotion() {
     },
     { passive: true },
   );
-  document.addEventListener(
-    "touchmove",
-    (e) => {
-      // Track only — passive, no preventDefault.
-      void e;
-    },
-    { passive: true },
-  );
+  document.addEventListener("touchmove", () => undefined, { passive: true });
   document.addEventListener(
     "touchend",
     (e) => {
@@ -1154,13 +981,8 @@ function initMotion() {
     if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-    const down = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !target?.closest("button, a"));
-    const up = e.key === "ArrowUp" || e.key === "PageUp";
-    if (e.key === "Escape" && filmPlaying) {
-      e.preventDefault();
-      skipFilm();
-      return;
-    }
+    const down = e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowRight" || (e.key === " " && !target?.closest("button, a"));
+    const up = e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowLeft";
     if (!down && !up) return;
     if (chapter === "rest") {
       if (up && story && window.scrollY <= story.offsetTop + 4) {
@@ -1176,11 +998,6 @@ function initMotion() {
     intent(down ? 1 : -1);
   });
 
-  ctrlBtn?.addEventListener("click", () => {
-    if (filmPlaying) skipFilm();
-    else if (filmEnded) replayFilm();
-  });
-
   document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
     a.addEventListener("click", (e) => {
       const id = a.getAttribute("href");
@@ -1190,10 +1007,8 @@ function initMotion() {
       e.preventDefault();
       closeMenu();
       if (id === "#top") goHero();
-      else if (id === "#smash") {
-        if (!filmEnded && filmTime <= 0) playFilm(0);
-        else goFilmEnded();
-      } else if (id === "#menu") goProduct(shownLineup ? lineupIndex : 0, shownLineup);
+      else if (id === "#smash") void goMake(makeIndex, true);
+      else if (id === "#menu") goProduct(shownLineup ? lineupIndex : 0, shownLineup);
       else goRest(el);
     });
   });
@@ -1203,11 +1018,7 @@ function initMotion() {
     const now = gsap.ticker.time;
     const dt = Math.min(0.05, now - last || 0.016);
     last = now;
-    if (film?.ready) {
-      poster?.style.setProperty("opacity", "0");
-      film.draw();
-    }
-    if (fx) {
+    if (fx && chapter === "make") {
       fx.tick(dt);
       fx.draw();
     }
@@ -1218,46 +1029,34 @@ function initMotion() {
   });
 
   void (async () => {
-    const jobs: Promise<unknown>[] = [];
-    if (film) jobs.push(film.preload());
-    if (fx) jobs.push(fx.preload());
-    if (moodFx) jobs.push(moodFx.preload());
-    await Promise.all(jobs);
-    film?.draw();
+    await Promise.all([fx?.preload(), moodFx?.preload()]);
   })();
+  preloadStills();
 
   const win = window as Window & {
     __lenis?: Lenis;
-    __film?: typeof api;
+    __deck?: typeof apiDeck;
     __lineup?: typeof apiLineup;
     __chapter?: () => Chapter;
     __goChapter?: (name: Chapter, opts?: { product?: number; immediate?: boolean }) => void;
     __intro?: { play: (immediate?: boolean) => void };
-    __startCook?: () => void;
   };
   win.__lenis = lenis;
-  win.__film = api;
+  win.__deck = apiDeck;
   win.__lineup = apiLineup;
   win.__intro = { play: (immediate = false) => playMood(immediate) };
-  win.__startCook = () => startCook();
   win.__chapter = () => chapter;
   win.__goChapter = (name, opts) => {
     if (name === "hero") goHero();
-    else if (name === "mood") playMood(opts?.immediate ?? true);
-    else if (name === "film") {
-      if (opts?.immediate) {
-        chapter = "film";
-        setLocked(true);
-        setStage(make);
-        scrollToEl(make, true);
-        seekTime(typeof opts.product === "number" ? opts.product : filmTime);
-      } else if (!filmEnded && filmTime <= 0) playFilm(0);
-      else goFilmEnded();
-    } else if (name === "lineup") goProduct(opts?.product ?? lineupIndex, opts?.immediate ?? false);
+    else if (name === "mood") void playMood(opts?.immediate ?? true);
+    else if (name === "make") void goMake(typeof opts?.product === "number" ? opts.product : makeIndex, opts?.immediate ?? true);
+    else if (name === "lineup") goProduct(opts?.product ?? lineupIndex, opts?.immediate ?? false);
     else goRest();
   };
 
   applyCopy(0, true);
+  updateMakeChrome(0, true);
   setStage(hero);
+  syncDeck();
   window.addEventListener("load", () => ScrollTrigger.refresh());
 }
