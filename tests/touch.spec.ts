@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, copyFileSync } from "node:fs";
 
 const KEY = "/workspace/outputs/patyfy/key7";
 
@@ -131,4 +131,35 @@ test("android context is a touch mobile device", async ({ page }, info) => {
   expect(meta.maxTouch).toBeGreaterThan(0);
   expect(meta.ua).toContain("Android");
   expect(meta.dpr).toBeGreaterThanOrEqual(2);
+});
+
+test("key8: Nashville and Churros cutouts settle; watermark compare is filed", async ({ page }, info) => {
+  test.skip(info.project.name !== "android", "real-touch checks are the android project");
+  test.setTimeout(40_000);
+  const KEY8 = "/workspace/outputs/patyfy/key8";
+  mkdirSync(KEY8, { recursive: true });
+  await page.goto("./");
+  await page.locator(".hero__logo").waitFor({ state: "visible" });
+  await page.waitForTimeout(400);
+
+  await page.evaluate(() => {
+    (window as unknown as { __lineup: { go: (i: number, imm?: boolean) => void } }).__lineup.go(2, false);
+  });
+  await page.waitForTimeout(2300);
+  await expect(page.getByRole("heading", { name: /nashville chicken/i })).toBeVisible();
+  await expect(page.locator('img[alt*="Nashville" i], img[alt*="bucket" i]')).toBeVisible();
+  await page.screenshot({ path: `${KEY8}/01-nashville-settled.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __lineup: { go: (i: number, imm?: boolean) => void } }).__lineup.go(3, false);
+  });
+  await page.waitForTimeout(2300);
+  await expect(page.getByRole("heading", { name: /^churros$/i })).toBeVisible();
+  await expect(page.locator('img[alt*="churros" i]')).toBeVisible();
+  await page.screenshot({ path: `${KEY8}/02-churros-settled.png`, animations: "allow" });
+
+  copyFileSync(
+    "/workspace/patyfy/ref/menu/v2/compare/nashville-chicken-before-after.png",
+    `${KEY8}/03-nashville-watermark-before-after.png`,
+  );
 });

@@ -85,6 +85,7 @@ test("lineup has six items and no Halal", async ({ page }, info) => {
   await expect(page.getByText("01 / 06")).toBeVisible();
   await expect(page.getByText(/^halal$/i)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /nashville/i })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: /^churros$/i })).toHaveCount(1);
 });
 
 test("key cinematic stills", async ({ page }, info) => {

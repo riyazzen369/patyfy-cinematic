@@ -19,8 +19,7 @@ The making stills were generated (Gemini), then watermarks were removed with an 
 ## Photography gap
 
 - Double Smash in the lineup uses a rembg cutout of the generated plate still, not a photograph from the Patyfy kitchen.
-- Chicken Loaded Cheese Fries, Churros (official poster), Milo and Iced Milo in the lineup are official Patyfy menu stills. Gemini sparkles and a mute-icon screenshot leftover were inpainted or cropped; before/after crops live in `/workspace/patyfy/ref/menu/compare/`. The red Patyfy sticker and other official marks were not retouched.
-- Nashville Chicken remains typographic (no official still).
+- Chicken Loaded Cheese Fries, Nashville Chicken (bucket), Churros, Milo and Iced Milo in the lineup are official Patyfy menu stills, dropped in as rembg cutouts. Gemini sparkles and a mute-icon leftover were inpainted or cropped; before/after crops live in `/workspace/patyfy/ref/menu/compare/` and `/workspace/patyfy/ref/menu/v2/compare/`. The red Patyfy badge, script and other official marks were not retouched.
 
 ## Visit
 
