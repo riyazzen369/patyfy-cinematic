@@ -40,7 +40,7 @@ test("hero shows slide-down-to-cook; logo stays; scroll does not autoplay", asyn
   expect(Math.abs(p1 - p0)).toBeLessThan(0.02);
 
   await page.evaluate(() => {
-    (window as unknown as { __seekMake: (p: number) => void }).__seekMake(4.5 / 14);
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(4, 1);
   });
   await page.waitForFunction(() => {
     const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));

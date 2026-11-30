@@ -201,7 +201,6 @@ function initMotion() {
 
   let heroST: ScrollTrigger | undefined;
   let makeST: ScrollTrigger | undefined;
-  let lineupST: ScrollTrigger | undefined;
 
   if (hero) {
     const logo = hero.querySelector("[data-hero-logo]");
@@ -240,7 +239,6 @@ function initMotion() {
   if (make) {
     const shots = Array.from(make.querySelectorAll<HTMLElement>("[data-shot]"));
     const copies = Array.from(make.querySelectorAll<HTMLElement>("[data-copy]"));
-    const imgs = shots.map((s) => s.querySelector<HTMLElement>(".make__img"));
     const bar = make.querySelector<HTMLElement>("[data-progress-bar]");
     const smoke = make.querySelector<HTMLElement>("[data-make-smoke], .make__smoke");
     const embers = make.querySelector<HTMLElement>("[data-embers]");
@@ -255,33 +253,44 @@ function initMotion() {
     gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
     gsap.set(copies, { opacity: 0, y: 22 });
     if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
-    imgs.forEach((img, i) => {
-      if (!img) return;
-      if (i % 2 === 0) gsap.set(img, { scale: 1.14, x: 0, y: 18 });
-      else gsap.set(img, { scale: 1.06, x: 10, y: -8 });
+    const kbs = shots.map((s) => s.querySelector<HTMLElement>(".make__kb") ?? s);
+    kbs.forEach((kb, i) => {
+      if (i % 2 === 0) gsap.set(kb, { scale: 1.08, x: 0, y: 0 });
+      else gsap.set(kb, { scale: 1.04, x: 6, y: 0 });
     });
 
     const n = shots.length;
+    const beat = 1;
+    const fade = 0.52;
+    const hold = 0.9;
+    const makeSpan = () => window.innerHeight * (n + hold);
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: make,
         start: "top top",
-        end: () => "+=" + window.innerHeight * n,
+        end: () => "+=" + makeSpan(),
         scrub: 1.2,
+        onUpdate: (self) => {
+          if (self.progress >= 0.97) {
+            (window as Window & { __maybeHold?: () => void }).__maybeHold?.();
+          }
+        },
+        onLeave: () => {
+          (window as Window & { __maybeHold?: () => void }).__maybeHold?.();
+        },
       },
     });
 
-    const beat = 1;
-    const fade = 0.52;
-
     for (let i = 0; i < n; i++) {
       const t0 = i * beat;
-      const img = imgs[i];
-      if (img) {
-        if (i % 2 === 0) {
-          tl.fromTo(img, { scale: 1.14, x: 0, y: 18 }, { scale: 1.02, x: 0, y: 0, ease: "none", duration: beat }, t0);
+      const kb = kbs[i];
+      if (kb) {
+        if (i === n - 1) {
+          tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.03, x: 0, y: 0, ease: "none", duration: beat + hold }, t0);
+        } else if (i % 2 === 0) {
+          tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.02, x: 0, y: 0, ease: "none", duration: beat }, t0);
         } else {
-          tl.fromTo(img, { scale: 1.06, x: 10, y: -8 }, { scale: 1.16, x: -8, y: 6, ease: "none", duration: beat }, t0);
+          tl.fromTo(kb, { scale: 1.04, x: 6, y: 0 }, { scale: 1.1, x: -5, y: 0, ease: "none", duration: beat }, t0);
         }
       }
       const beatIndex = Number(shots[i].dataset.beat ?? Math.floor(i / 2));
@@ -305,8 +314,9 @@ function initMotion() {
     }
 
     if (bar) {
-      tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: n * beat }, 0);
+      tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: (n - 1) * beat + fade }, 0);
     }
+    tl.to({}, { duration: hold }, n);
 
     makeST = tl.scrollTrigger ?? undefined;
 
@@ -315,6 +325,7 @@ function initMotion() {
       smokeLevels.forEach((op, i) => {
         if (i < n) tl.to(smoke, { opacity: op, duration: beat, ease: "none" }, i * beat);
       });
+      tl.to(smoke, { opacity: 0.05, duration: hold, ease: "none" }, n);
       gsap.to(smoke, {
         y: -48,
         x: 16,
@@ -322,7 +333,7 @@ function initMotion() {
         scrollTrigger: {
           trigger: make,
           start: "top top",
-          end: () => "+=" + window.innerHeight * n,
+          end: () => "+=" + makeSpan(),
           scrub: 1.2,
         },
       });
@@ -334,19 +345,110 @@ function initMotion() {
   const pager = document.querySelector<HTMLElement>("[data-pager]");
   const countEl = document.querySelector<HTMLElement>("[data-count]");
   const dotsWrap = document.querySelector<HTMLElement>("[data-dots]");
+  const story = document.querySelector<HTMLElement>("#story");
 
   let lineupIndex = 0;
   let shownLineup = false;
+  let plateHeld = false;
+  let plateArmed = false;
+  let plateReleased = false;
+  let gateCoolUntil = 0;
+  let mode: Chapter | "scroll" = "scroll";
+  let cooldown = false;
 
   const apiLineup: LineupAPI = {
-    go: (i, immediate = false) => goProduct(i, immediate),
+    go: (i, immediate = false) => enterLineup(i, immediate),
     index: 0,
     count: items.length,
     busy: false,
   };
 
   let bounceTl: gsap.core.Timeline | null = null;
-  let seekingLineup = false;
+
+  function pulse(ms = 420) {
+    cooldown = true;
+    window.setTimeout(() => {
+      cooldown = false;
+    }, ms);
+  }
+
+  function plateY() {
+    if (!makeST) return 0;
+    // Well inside the sticky range, after the plated burger has fully landed (fade ends ~0.91).
+    const p = 0.985;
+    return makeST.start + (makeST.end - makeST.start) * p;
+  }
+
+  let snappingPlate = false;
+  function snapPlate() {
+    if (snappingPlate) return;
+    const y = plateY();
+    if (Math.abs((window.scrollY || 0) - y) < 1) return;
+    snappingPlate = true;
+    lenis.scrollTo(y, { immediate: true, force: true });
+    window.scrollTo(0, y);
+    if (makeST) {
+      makeST.scroll(y);
+      const tw = makeST.getTween?.();
+      if (tw) tw.progress(1);
+      if (makeST.animation) makeST.animation.progress(1);
+    }
+    ScrollTrigger.update();
+    snappingPlate = false;
+  }
+
+  function setPlateHold(on: boolean) {
+    document.documentElement.classList.toggle("is-plate-hold", on);
+    make?.classList.toggle("is-held", on);
+    if (on) lenis.stop();
+    else if (mode !== "lineup") lenis.start();
+  }
+
+  function setLocked(on: boolean) {
+    document.documentElement.classList.toggle("is-locked", on);
+    if (on) lenis.stop();
+    else if (!plateHeld) lenis.start();
+  }
+
+  function setStage(el: HTMLElement | null) {
+    [hero, make, showcase].forEach((s) => s?.classList.toggle("is-active", s === el));
+  }
+
+  function scrollToEl(el: HTMLElement | null) {
+    if (!el) return;
+    const y = Math.round(el.getBoundingClientRect().top + window.scrollY);
+    window.scrollTo(0, y);
+  }
+
+  function holdPlate() {
+    if (plateReleased || mode === "lineup") return;
+    if (performance.now() < gateCoolUntil) return;
+    const already = plateHeld;
+    plateHeld = true;
+    plateReleased = false;
+    mode = "make";
+    snapPlate();
+    setPlateHold(true);
+    if (!already) {
+      plateArmed = false;
+      window.setTimeout(() => {
+        if (plateHeld && mode !== "lineup") plateArmed = true;
+      }, 400);
+    }
+  }
+
+  function releasePlateBack() {
+    if (!plateHeld) return;
+    plateHeld = false;
+    plateArmed = false;
+    plateReleased = false;
+    mode = "scroll";
+    setPlateHold(false);
+    gateCoolUntil = performance.now() + 420;
+    const y = Math.max(0, plateY() - Math.round(window.innerHeight * 0.18));
+    lenis.start();
+    lenis.scrollTo(y, { duration: 0.4 });
+  }
 
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
@@ -402,8 +504,8 @@ function initMotion() {
       btn.className = "showcase__dot";
       btn.setAttribute("aria-label", title);
       btn.addEventListener("click", () => {
-        if (i === lineupIndex) return;
-        scrollToLineup(i, false);
+        if (mode !== "lineup" || i === lineupIndex || apiLineup.busy) return;
+        goProduct(i);
       });
       dotsWrap.appendChild(btn);
     });
@@ -432,7 +534,9 @@ function initMotion() {
     const prev = shownLineup ? lineupIndex : -1;
     const next = items[i];
     const fromDir = i < prev ? -1 : next.dataset.from === "left" ? -1 : 1;
-    const skip = immediate || (prev >= 0 && Math.abs(i - prev) > 1) || (prev < 0 && i !== 0);
+    const skip = immediate || (prev >= 0 && Math.abs(i - prev) > 1);
+
+    if (pager) pager.hidden = false;
 
     if (skip) {
       bounceTl?.kill();
@@ -481,56 +585,245 @@ function initMotion() {
     updatePager();
   }
 
-  function scrollToLineup(i: number, immediate = false) {
-    if (!lineupST) {
-      goProduct(i, immediate);
+  function enterLineup(i = 0, immediate = false) {
+    plateHeld = false;
+    plateArmed = false;
+    plateReleased = true;
+    mode = "lineup";
+    setPlateHold(false);
+    setLocked(true);
+    setStage(showcase);
+    if (showcase) scrollToEl(showcase);
+    goProduct(i, immediate);
+  }
+
+  function returnToPlate() {
+    mode = "make";
+    plateReleased = false;
+    setLocked(false);
+    setStage(null);
+    setPlateHold(true);
+    plateHeld = true;
+    plateArmed = false;
+    snapPlate();
+    window.setTimeout(() => {
+      if (plateHeld && mode !== "lineup") plateArmed = true;
+    }, 280);
+  }
+
+  function goRest() {
+    mode = "rest";
+    plateReleased = true;
+    plateHeld = false;
+    plateArmed = false;
+    setStage(null);
+    setLocked(false);
+    setPlateHold(false);
+    lenis.start();
+    if (story) lenis.scrollTo(story, { duration: 0.9 });
+  }
+
+  apiLineup.go = (i, immediate = false) => enterLineup(i, immediate);
+
+  function intent(dir: 1 | -1) {
+    if (cooldown) return;
+    if (plateHeld && mode !== "lineup") {
+      if (!plateArmed) return;
+      if (dir === 1) {
+        pulse();
+        enterLineup(0, false);
+      } else {
+        pulse();
+        releasePlateBack();
+      }
       return;
     }
-    const n = items.length;
-    const p = Math.min(0.999, (i + 0.55) / n);
-    const y = lineupST.start + (lineupST.end - lineupST.start) * p;
-    if (immediate) {
-      seekingLineup = true;
-      lenis.scrollTo(y, { immediate: true });
-      window.scrollTo(0, y);
-      ScrollTrigger.update();
-      goProduct(i, true);
-      requestAnimationFrame(() => {
-        ScrollTrigger.update();
-        goProduct(i, true);
-        seekingLineup = false;
-      });
-    } else {
-      lenis.scrollTo(y, { duration: 1.15 });
+    if (mode === "lineup") {
+      if (apiLineup.busy) return;
+      if (dir === 1) {
+        if (lineupIndex < items.length - 1) {
+          pulse();
+          goProduct(lineupIndex + 1);
+        } else {
+          pulse();
+          goRest();
+        }
+      } else if (lineupIndex > 0) {
+        pulse();
+        goProduct(lineupIndex - 1);
+      } else {
+        pulse();
+        returnToPlate();
+      }
+      return;
+    }
+    if (mode === "rest") {
+      if (dir === -1 && story && window.scrollY <= story.offsetTop + 8) {
+        pulse();
+        enterLineup(items.length - 1, true);
+      }
     }
   }
 
-  apiLineup.go = (i, immediate = false) => scrollToLineup(i, immediate);
-
-  if (showcase && items.length) {
-    const nItems = items.length;
-    lineupST = ScrollTrigger.create({
-      trigger: showcase,
-      start: "top top",
-      end: () => "+=" + window.innerHeight * nItems * 1.15,
-      scrub: 1.2,
-      onEnter: () => {
-        if (pager) pager.hidden = false;
-        if (!shownLineup) goProduct(0, false);
-      },
-      onEnterBack: () => {
-        if (pager) pager.hidden = false;
-      },
-      onUpdate: (self) => {
-        if (seekingLineup) return;
-        const idx = Math.min(nItems - 1, Math.floor(self.progress * nItems + 1e-4));
-        if (idx !== lineupIndex || !shownLineup) {
-          const skip = shownLineup && Math.abs(idx - lineupIndex) > 1;
-          goProduct(idx, skip);
-        }
-      },
-    });
+  function maybeHoldFromScroll() {
+    if (plateReleased || mode === "lineup" || mode === "rest") return;
+    if (!makeST || performance.now() < gateCoolUntil) return;
+    if (makeST.progress >= 0.96 || window.scrollY >= plateY() - 1) holdPlate();
   }
+
+  lenis.on("scroll", () => {
+    ScrollTrigger.update();
+    maybeHoldFromScroll();
+    if (plateHeld && mode !== "lineup") snapPlate();
+  });
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (plateHeld && mode !== "lineup") snapPlate();
+    },
+    { passive: true },
+  );
+
+  let wheelAcc = 0;
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      if (plateHeld || mode === "lineup") {
+        e.preventDefault();
+        if (apiLineup.busy || cooldown) return;
+        wheelAcc += e.deltaY;
+        if (Math.abs(wheelAcc) < 56) return;
+        const dir: 1 | -1 = wheelAcc > 0 ? 1 : -1;
+        wheelAcc = 0;
+        intent(dir);
+        return;
+      }
+      if (mode === "rest" && story && e.deltaY < 0 && window.scrollY <= story.offsetTop + 8) {
+        e.preventDefault();
+        if (!cooldown) intent(-1);
+        return;
+      }
+      // Kill leftover momentum as the plated burger lands, before it can fling into the lineup.
+      if (makeST && e.deltaY > 0 && makeST.progress >= 0.96) {
+        e.preventDefault();
+        holdPlate();
+      }
+    },
+    { passive: false },
+  );
+
+  let ptrX = 0;
+  let ptrY = 0;
+  let ptrDown = false;
+  let lastGestureAt = 0;
+  const ignoreSel = "button, a, [data-mobile-nav], [data-pager], input, textarea";
+
+  function shouldIgnore(target: EventTarget | null) {
+    return !!(target as HTMLElement | null)?.closest(ignoreSel);
+  }
+
+  function pointerBegan(x: number, y: number) {
+    ptrX = x;
+    ptrY = y;
+    ptrDown = true;
+  }
+
+  function pointerEnded(x: number, y: number) {
+    if (!ptrDown) return;
+    ptrDown = false;
+    if (!(plateHeld || mode === "lineup" || mode === "rest")) return;
+    const now = performance.now();
+    if (now - lastGestureAt < 350) return;
+    const dx = x - ptrX;
+    const dy = y - ptrY;
+    const dist = Math.hypot(dx, dy);
+    const need = plateHeld && mode !== "lineup" ? 56 : 40;
+    if (dist < need) return;
+    const dir: 1 | -1 = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 1 : -1) : dx < 0 ? 1 : -1;
+    lastGestureAt = now;
+    intent(dir);
+  }
+
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (shouldIgnore(e.target)) return;
+      pointerBegan(e.clientX, e.clientY);
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "pointerup",
+    (e) => {
+      if (shouldIgnore(e.target)) return;
+      pointerEnded(e.clientX, e.clientY);
+    },
+    { passive: true },
+  );
+  document.addEventListener("pointercancel", () => { ptrDown = false; }, { passive: true });
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (plateHeld || mode === "lineup") e.preventDefault();
+    },
+    { passive: false },
+  );
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      if (shouldIgnore(e.target)) return;
+      const touch = e.changedTouches[0];
+      if (touch) pointerBegan(touch.clientX, touch.clientY);
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (shouldIgnore(e.target)) return;
+      const touch = e.changedTouches[0];
+      if (touch) pointerEnded(touch.clientX, touch.clientY);
+    },
+    { passive: true },
+  );
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "PageDown") {
+      if (plateHeld || mode === "lineup") {
+        e.preventDefault();
+        intent(1);
+      }
+    } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+      if (plateHeld || mode === "lineup" || (mode === "rest" && story && window.scrollY <= story.offsetTop + 8)) {
+        e.preventDefault();
+        intent(-1);
+      }
+    }
+  });
+
+  document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
+    a.addEventListener("click", (e) => {
+      const id = a.getAttribute("href");
+      if (id === "#menu") {
+        e.preventDefault();
+        closeMenu();
+        enterLineup(shownLineup ? lineupIndex : 0, true);
+      } else if (id === "#smash") {
+        e.preventDefault();
+        closeMenu();
+        if (mode === "lineup") {
+          setLocked(false);
+          setStage(null);
+        }
+        plateReleased = false;
+        plateHeld = false;
+        mode = "scroll";
+        setPlateHold(false);
+        if (make) lenis.scrollTo(make, { duration: 0.9 });
+      }
+    });
+  });
 
   document.querySelectorAll<HTMLElement>(".story, .visit").forEach((el) => {
     const copy = el.querySelector("[data-copy]") ?? el;
@@ -552,10 +845,12 @@ function initMotion() {
   });
 
   function chapter(): Chapter {
+    if (mode === "lineup") return "lineup";
+    if (mode === "rest") return "rest";
+    if (plateHeld) return "make";
     const y = window.scrollY || 0;
     if (heroST && y < heroST.end - 8) return heroST.progress < 0.42 ? "hero" : "mood";
-    if (makeST && y < makeST.end - 8) return "make";
-    if (lineupST && y < lineupST.end - 8) return "lineup";
+    if (makeST && y <= makeST.end + 2) return "make";
     return "rest";
   }
 
@@ -574,27 +869,51 @@ function initMotion() {
     } else {
       lenis.scrollTo(y);
     }
+    if (st === makeST && p >= 0.97) holdPlate();
+    else if (st === makeST && p < 0.96) {
+      plateReleased = false;
+    }
   }
 
   const win = window as Window & {
     __lenis?: Lenis;
     __makeST?: ScrollTrigger;
     __heroST?: ScrollTrigger;
-    __lineupST?: ScrollTrigger;
     __lineup?: LineupAPI;
     __chapter?: () => Chapter;
     __seekMake?: (p: number, immediate?: boolean) => void;
     __seekHero?: (p: number, immediate?: boolean) => void;
+    __seekMakeShot?: (index: number, phase?: number) => void;
+    __plateHeld?: () => boolean;
+    __holdPlate?: () => void;
+    __enterLineup?: (i?: number, immediate?: boolean) => void;
+    __maybeHold?: () => void;
   };
   win.__lenis = lenis;
   win.__makeST = makeST;
   win.__heroST = heroST;
-  win.__lineupST = lineupST;
   win.__lineup = apiLineup;
   win.__chapter = chapter;
   win.__seekMake = (p, immediate = true) => seekST(makeST, p, immediate);
   win.__seekHero = (p, immediate = true) => seekST(heroST, p, immediate);
+  win.__seekMakeShot = (index, phase = 1) => {
+    if (!makeST) return;
+    const fade = 0.52;
+    const n = document.querySelectorAll("[data-make] [data-shot]").length;
+    const hold = 0.9;
+    const t = index <= 0 ? 0 : (phase <= 0 ? index : index + Math.min(1, phase) * fade);
+    const dur = n + hold;
+    seekST(makeST, Math.max(0, Math.min(1, t / dur)), true);
+  };
+  win.__plateHeld = () => plateHeld;
+  win.__holdPlate = () => {
+    seekST(makeST, 1, true);
+    holdPlate();
+  };
+  win.__enterLineup = (i = 0, immediate = false) => enterLineup(i, immediate);
+  win.__maybeHold = maybeHoldFromScroll;
 
   window.addEventListener("load", () => ScrollTrigger.refresh());
   window.addEventListener("resize", () => ScrollTrigger.refresh());
+
 }

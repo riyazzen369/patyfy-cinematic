@@ -545,10 +545,10 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 }
 
 
-/* Making sequence — sticky 9:16 theatre, scroll-scrubbed coverage */
+/* Making sequence — sticky 9:16 theatre, scroll-scrubbed coverage, holds on the plate */
 .make {
   position: relative;
-  height: calc(100vh * 15);
+  height: calc(100vh * 15.9);
   background: #000;
 }
 .make__pin {
@@ -558,6 +558,14 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   height: 100svh;
   overflow: hidden;
   background: #000;
+}
+.make.is-held .make__pin {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100dvh;
+  height: 100svh;
 }
 .make__stage {
   position: absolute;
@@ -574,24 +582,35 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   transform: translate3d(0, 0, 0);
 }
 .make__shot:first-child { opacity: 1; }
-.make__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 42%;
-  transform: translate3d(0, 0, 0) scale(1.12);
-  transform-origin: 50% 42%;
+.make__kb {
+  position: absolute;
+  inset: 0;
   will-change: transform;
+}
+.make__img {
+  position: absolute;
+  left: 50%;
+  /* Visual centre of the stage: below the header, above the title band */
+  top: 42%;
+  width: 128%;
+  height: 128%;
+  max-width: none;
+  object-fit: cover;
+  object-position: var(--fx, 50%) var(--fy, 50%);
+  transform: translate(-50%, -50%);
+  transform-origin: var(--fx, 50%) var(--fy, 50%);
 }
 .make__scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to top,
-    rgba(10, 10, 11, 0.88) 0%,
-    rgba(10, 10, 11, 0.28) 34%,
-    rgba(10, 10, 11, 0.08) 58%,
-    rgba(10, 10, 11, 0.2) 100%
+    rgba(10, 10, 11, 0.97) 0%,
+    rgba(10, 10, 11, 0.92) 12%,
+    rgba(10, 10, 11, 0.72) 22%,
+    rgba(10, 10, 11, 0.32) 34%,
+    rgba(10, 10, 11, 0.08) 50%,
+    rgba(10, 10, 11, 0.22) 100%
   );
   pointer-events: none;
 }
@@ -665,7 +684,15 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   will-change: opacity, transform;
 }
 .make__copy:first-child { opacity: 1; }
-.make__copy h2 { margin: 0.15rem 0 0.4rem; }
+.make__copy h2 {
+  margin: 0.15rem 0 0.4rem;
+  font-size: clamp(2.3rem, 10vw, 5.2rem);
+  text-shadow: 0 0.12em 0.5em rgba(0, 0, 0, 0.78);
+}
+.make__copy .eyebrow,
+.make__copy .lede {
+  text-shadow: 0 0.14em 0.45em rgba(0, 0, 0, 0.72);
+}
 .make__progress {
   position: absolute;
   left: 1.25rem;
@@ -773,23 +800,24 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   pointer-events: none;
   will-change: opacity, transform;
 }
-.make__hud { z-index: 5; }
-.make__chip, .make__progress, .make__count, .make__tick, .make__frame { z-index: 6; }
+.make__smoke, .make__embers { z-index: 15; }
+.make__scrim { z-index: 16; }
+.make__hud { z-index: 20; }
+.make__chip, .make__progress, .make__count, .make__tick, .make__frame { z-index: 21; }
 .make__copy {
   filter: none;
 }
 
-/* Product showcase — sticky pin, bounce-drop driven by scroll index */
+/* Product showcase — snap-paged bounce-drop, one product per swipe */
 .showcase {
   position: relative;
-  height: calc(100vh * 7.9);
+  height: 100dvh;
+  height: 100svh;
   background: #0a0a0b;
 }
 .showcase__pin {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  height: 100svh;
+  position: relative;
+  height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -875,6 +903,19 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   padding: 1rem;
 }
 
+
+
+/* Do not set overflow:hidden here: it unsticks the make pin and the plate vanishes. */
+html.is-plate-hold,
+html.is-plate-hold body {
+  overscroll-behavior: none;
+}
+html.is-plate-hold button,
+html.is-plate-hold a,
+html.is-plate-hold [data-mobile-nav],
+html.is-plate-hold [data-pager] {
+  touch-action: manipulation;
+}
 
 html.is-locked,
 html.is-locked body {

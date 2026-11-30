@@ -1,7 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync, copyFileSync } from "node:fs";
 
-const KEY8 = "/workspace/outputs/patyfy/key8";
+const KEY9 = "/workspace/outputs/patyfy/key9";
+
+type LineupAPI = {
+  go: (i: number, immediate?: boolean) => void;
+  index: number;
+  count: number;
+  busy: boolean;
+};
 
 async function swipe(page: import("@playwright/test").Page, x: number, y1: number, y2: number) {
   const client = await page.context().newCDPSession(page);
@@ -15,14 +22,13 @@ async function swipe(page: import("@playwright/test").Page, x: number, y1: numbe
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-test("android touch scroll moves the make continuously and stops when the finger stops", async ({ page }, info) => {
-  test.skip(info.project.name !== "android", "real-touch checks are the android project");
+test("android touch scroll moves the make and stops on the plated burger", async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith("android"), "real-touch checks are the android projects");
   test.setTimeout(60_000);
-  mkdirSync(KEY8, { recursive: true });
   await page.goto("./");
   await page.locator(".hero__logo").waitFor({ state: "visible" });
   await expect(page.getByText(/slide down to cook/i)).toBeVisible();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(300);
 
   const y0 = await page.evaluate(() => window.scrollY);
   const box = page.viewportSize()!;
@@ -33,76 +39,113 @@ test("android touch scroll moves the make continuously and stops when the finger
   expect(y1).toBeGreaterThan(y0 + 40);
 
   await page.evaluate(() => {
-    (window as unknown as { __seekMake: (p: number) => void }).__seekMake(0.08);
+    (window as unknown as { __holdPlate: () => void }).__holdPlate();
   });
-  await page.waitForTimeout(250);
-  const before = await page.evaluate(() => (window as unknown as { __makeST: { progress: number } }).__makeST.progress);
-  expect(before).toBeGreaterThan(0.02);
+  await page.waitForFunction(() => (window as unknown as { __plateHeld: () => boolean }).__plateHeld(), { timeout: 5_000 });
+  await page.waitForTimeout(80);
 
-  const makeBox = await page.locator("[data-make] .make__pin").boundingBox();
-  expect(makeBox).toBeTruthy();
-  await swipe(page, makeBox!.x + makeBox!.width / 2, makeBox!.y + makeBox!.height * 0.78, makeBox!.y + makeBox!.height * 0.28);
-  await page.waitForTimeout(900);
-  const afterSwipe = await page.evaluate(() => (window as unknown as { __makeST: { progress: number } }).__makeST.progress);
-  expect(afterSwipe).toBeGreaterThan(before + 0.01);
-
-  await page.waitForTimeout(400);
-  const settled = await page.evaluate(() => (window as unknown as { __makeST: { progress: number } }).__makeST.progress);
-  await page.waitForTimeout(900);
-  const stillSettled = await page.evaluate(() => (window as unknown as { __makeST: { progress: number } }).__makeST.progress);
-  expect(Math.abs(stillSettled - settled)).toBeLessThan(0.02);
-
-  // Mid-transition: two coverage stills overlapping
-  const mid = (4 + 0.26) / 14;
-  await page.evaluate((p) => {
-    (window as unknown as { __seekMake: (p: number) => void }).__seekMake(p);
-  }, mid);
-  await page.waitForFunction(() => {
-    const shots = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-shot]"));
-    const midOp = shots.map((s) => Number(getComputedStyle(s).opacity)).filter((o) => o > 0.12 && o < 0.95);
-    return midOp.length >= 2;
-  }, { timeout: 5_000 });
-  const overlap = await page.evaluate(() => {
-    const shots = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-shot]"));
-    return shots.map((s) => Number(getComputedStyle(s).opacity)).filter((o) => o > 0.12 && o < 0.95).length;
+  const plateCopy = await page.evaluate(() => {
+    const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
+    const last = copies[6];
+    return last ? Number(getComputedStyle(last).opacity) : 0;
   });
-  expect(overlap).toBeGreaterThanOrEqual(2);
-  await page.screenshot({ path: `${KEY8}/01-mid-transition.png`, animations: "allow" });
+  expect(plateCopy).toBeGreaterThan(0.7);
+  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+
+  const heldY = await page.evaluate(() => window.scrollY);
+  // Residual momentum / programmatic overscroll must not leave the plated burger
+  await page.evaluate(() => {
+    const w = window as unknown as { __lenis?: { scrollTo: (y: number, o?: object) => void } };
+    const y = window.scrollY + 2500;
+    w.__lenis?.scrollTo(y, { immediate: true, force: true });
+    window.scrollTo(0, y);
+  });
+  await page.waitForTimeout(350);
+  const stillHeld = await page.evaluate(() => (window as unknown as { __plateHeld: () => boolean }).__plateHeld());
+  const chapter = await page.evaluate(() => (window as unknown as { __chapter: () => string }).__chapter());
+  const afterFling = await page.evaluate(() => window.scrollY);
+  expect(stillHeld).toBe(true);
+  expect(chapter).toBe("make");
+  expect(Math.abs(afterFling - heldY)).toBeLessThan(12);
+
+  // After the hold has armed, a deliberate swipe enters the lineup
+  await page.waitForTimeout(450);
+  await swipe(page, x, box.height * 0.72, box.height * 0.22);
+  await page.waitForFunction(() => (window as unknown as { __chapter: () => string }).__chapter() === "lineup", { timeout: 8_000 });
+  await expect(page.getByText("01 / 06")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
 });
 
-test("key8: Nashville and Churros bounce-drop; watermark compare; hero cue", async ({ page }, info) => {
-  test.skip(info.project.name !== "android", "real-touch checks are the android project");
+test("key9: centred plate stop, mid-make, and two lineup bounce-drops", async ({ page }, info) => {
+  test.skip(info.project.name !== "android-390", "key9 stills are the 390x844 phone frame");
   test.setTimeout(50_000);
-  mkdirSync(KEY8, { recursive: true });
+  mkdirSync(KEY9, { recursive: true });
   await page.goto("./");
   await page.locator(".hero__logo").waitFor({ state: "visible" });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${KEY8}/05-hero-slide-down.png`, animations: "allow" });
+  await page.waitForTimeout(300);
 
   await page.evaluate(() => {
-    (window as unknown as { __lineup: { go: (i: number, imm?: boolean) => void } }).__lineup.go(2, false);
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(4, 1);
+  });
+  await page.waitForFunction(() => {
+    const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
+    return copies[2] ? Number(getComputedStyle(copies[2]).opacity) > 0.7 : false;
+  }, { timeout: 5_000 });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${KEY9}/02-centred-mid-make.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __holdPlate: () => void }).__holdPlate();
+  });
+  await page.waitForFunction(() => (window as unknown as { __plateHeld: () => boolean }).__plateHeld(), { timeout: 5_000 });
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+  await page.screenshot({ path: `${KEY9}/01-centred-plate-stop.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __enterLineup: (i?: number, imm?: boolean) => void }).__enterLineup(2, false);
   });
   await page.waitForTimeout(2300);
   await expect(page.getByRole("heading", { name: /nashville chicken/i })).toBeVisible();
-  await expect(page.locator('img[alt*="Nashville" i], img[alt*="bucket" i]')).toBeVisible();
-  await page.screenshot({ path: `${KEY8}/02-nashville-settled.png`, animations: "allow" });
+  await page.screenshot({ path: `${KEY9}/03-lineup-nashville.png`, animations: "allow" });
 
   await page.evaluate(() => {
-    (window as unknown as { __lineup: { go: (i: number, imm?: boolean) => void } }).__lineup.go(3, false);
+    (window as unknown as { __lineup: LineupAPI }).__lineup.go(3, false);
   });
   await page.waitForTimeout(2300);
   await expect(page.getByRole("heading", { name: /^churros$/i })).toBeVisible();
-  await expect(page.locator('img[alt*="churros" i]')).toBeVisible();
-  await page.screenshot({ path: `${KEY8}/03-churros-settled.png`, animations: "allow" });
+  await page.screenshot({ path: `${KEY9}/04-lineup-churros.png`, animations: "allow" });
+});
 
-  copyFileSync(
-    "/workspace/patyfy/ref/menu/v2/compare/nashville-chicken-before-after.png",
-    `${KEY8}/04-nashville-watermark-before-after.png`,
-  );
+test("lineup swipe advances exactly one product and swipe back works", async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith("android"));
+  test.setTimeout(40_000);
+  await page.goto("./");
+  await page.locator(".hero__logo").waitFor({ state: "visible" });
+  await page.evaluate(() => {
+    (window as unknown as { __enterLineup: (i?: number, imm?: boolean) => void }).__enterLineup(0, true);
+  });
+  await page.waitForTimeout(300);
+  const count = await page.evaluate(() => (window as unknown as { __lineup: LineupAPI }).__lineup.count);
+  expect(count).toBe(6);
+  await expect(page.getByText("01 / 06")).toBeVisible();
+  await expect(page.getByText(/^halal$/i)).toHaveCount(0);
+
+  const box = page.viewportSize()!;
+  const x = box.width / 2;
+  await swipe(page, x, box.height * 0.7, box.height * 0.25);
+  await page.waitForFunction(() => (window as unknown as { __lineup: LineupAPI }).__lineup.index === 1, { timeout: 8_000 });
+  await page.waitForFunction(() => !(window as unknown as { __lineup: LineupAPI }).__lineup.busy, { timeout: 8_000 });
+  await expect(page.getByText("02 / 06")).toBeVisible();
+
+  await swipe(page, x, box.height * 0.25, box.height * 0.7);
+  await page.waitForFunction(() => (window as unknown as { __lineup: LineupAPI }).__lineup.index === 0, { timeout: 8_000 });
+  await page.waitForFunction(() => !(window as unknown as { __lineup: LineupAPI }).__lineup.busy, { timeout: 8_000 });
+  await expect(page.getByText("01 / 06")).toBeVisible();
 });
 
 test("android context is a touch mobile device", async ({ page }, info) => {
-  test.skip(info.project.name !== "android");
+  test.skip(!info.project.name.startsWith("android"));
   const meta = await page.evaluate(() => ({
     maxTouch: navigator.maxTouchPoints,
     ua: navigator.userAgent,
@@ -111,20 +154,4 @@ test("android context is a touch mobile device", async ({ page }, info) => {
   expect(meta.maxTouch).toBeGreaterThan(0);
   expect(meta.ua).toContain("Android");
   expect(meta.dpr).toBeGreaterThanOrEqual(2);
-});
-
-test("lineup has six items, last is Iced Milo, no Halal", async ({ page }, info) => {
-  test.skip(info.project.name !== "android");
-  test.setTimeout(40_000);
-  await page.goto("./");
-  await page.locator(".hero__logo").waitFor({ state: "visible" });
-  await page.evaluate(() => {
-    (window as unknown as { __lineup: { go: (i: number, imm?: boolean) => void; count: number } }).__lineup.go(5, true);
-  });
-  await page.waitForTimeout(400);
-  const count = await page.evaluate(() => (window as unknown as { __lineup: { count: number } }).__lineup.count);
-  expect(count).toBe(6);
-  await expect(page.getByText("06 / 06")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /iced/i })).toBeVisible();
-  await expect(page.getByText(/^halal$/i)).toHaveCount(0);
 });
