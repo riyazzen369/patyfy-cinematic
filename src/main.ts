@@ -41,6 +41,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Backing-store size in device pixels; drawing stays in CSS pixels. */
+function sizeCanvas(canvas: HTMLCanvasElement, cssW: number, cssH: number) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(cssW * dpr));
+  canvas.height = Math.max(1, Math.round(cssH * dpr));
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+  const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return dpr;
+}
+
 class FilmScrub {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
@@ -48,6 +60,10 @@ class FilmScrub {
   target = 0;
   dir: string;
   ready = false;
+  cssW = 540;
+  cssH = 968;
+  dpr = 1;
+  private readyResolvers: Array<() => void> = [];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -55,14 +71,21 @@ class FilmScrub {
     this.frames = Array(FILM_COUNT).fill(null);
     const desktop = window.innerWidth >= 768;
     this.dir = desktop ? "./images/film/d" : "./images/film/m";
-    canvas.width = desktop ? 720 : 540;
-    canvas.height = desktop ? 1290 : 968;
+    this.cssW = desktop ? 720 : 540;
+    this.cssH = desktop ? 1290 : 968;
+    this.dpr = sizeCanvas(canvas, this.cssW, this.cssH);
+  }
+
+  whenReady() {
+    if (this.ready) return Promise.resolve();
+    return new Promise<void>((resolve) => this.readyResolvers.push(resolve));
   }
 
   async preload() {
     const keys = [...BEATS, FILM_COUNT - 1];
     await Promise.all(keys.map((i) => this.load(i)));
     this.ready = true;
+    this.readyResolvers.splice(0).forEach((fn) => fn());
     for (let i = 0; i < FILM_COUNT; i += 12) {
       const batch: Promise<void>[] = [];
       for (let j = i; j < Math.min(FILM_COUNT, i + 12); j++) {
@@ -95,15 +118,16 @@ class FilmScrub {
     const i0 = Math.floor(f);
     const img0 = this.nearest(i0);
     if (!img0) return;
-    const { width: w, height: h } = this.canvas;
-    this.ctx.drawImage(img0, 0, 0, w, h);
+    const { cssW: w, cssH: h, ctx, dpr } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(img0, 0, 0, w, h);
     const i1 = Math.min(FILM_COUNT - 1, i0 + 1);
     const img1 = this.frames[i1];
-    const t = f - i0;
-    if (img1 && t > 0.04 && i1 !== i0) {
-      this.ctx.globalAlpha = t;
-      this.ctx.drawImage(img1, 0, 0, w, h);
-      this.ctx.globalAlpha = 1;
+    const u = f - i0;
+    if (img1 && u > 0.04 && i1 !== i0) {
+      ctx.globalAlpha = u;
+      ctx.drawImage(img1, 0, 0, w, h);
+      ctx.globalAlpha = 1;
     }
   }
 }
@@ -122,13 +146,17 @@ class SmokeFX {
   progress = 0;
   prevFrame = 0;
   time = 0;
+  cssW = 540;
+  cssH = 968;
+  dpr = 1;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: true })!;
     const desktop = window.innerWidth >= 768;
-    canvas.width = desktop ? 720 : 540;
-    canvas.height = desktop ? 1290 : 968;
+    this.cssW = desktop ? 720 : 540;
+    this.cssH = desktop ? 1290 : 968;
+    this.dpr = sizeCanvas(canvas, this.cssW, this.cssH);
   }
 
   async preload() {
@@ -149,7 +177,7 @@ class SmokeFX {
   }
 
   emitBurst() {
-    const { width: w, height: h } = this.canvas;
+    const w = this.cssW, h = this.cssH;
     this.bursts.push({
       x: w * (0.42 + Math.random() * 0.16),
       y: h * (0.58 + Math.random() * 0.1),
@@ -161,7 +189,7 @@ class SmokeFX {
   }
 
   emitSparks(n: number) {
-    const { width: w, height: h } = this.canvas;
+    const w = this.cssW, h = this.cssH;
     const mobile = window.innerWidth < 768;
     const count = mobile ? Math.min(n, 14) : n;
     for (let i = 0; i < count; i++) {
@@ -226,8 +254,9 @@ class SmokeFX {
   }
 
   draw() {
-    const { width: w, height: h } = this.canvas;
+    const w = this.cssW, h = this.cssH;
     const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const frame = this.progress * (FILM_COUNT - 1);
     const dens = this.density(frame);
@@ -337,13 +366,17 @@ class MoodFX {
   steam: HTMLImageElement[] = [];
   time = 0;
   active = false;
+  cssW = 540;
+  cssH = 968;
+  dpr = 1;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: true })!;
     const desktop = window.innerWidth >= 768;
-    canvas.width = desktop ? 720 : 540;
-    canvas.height = desktop ? 1290 : 968;
+    this.cssW = desktop ? 720 : 540;
+    this.cssH = desktop ? 1290 : 968;
+    this.dpr = sizeCanvas(canvas, this.cssW, this.cssH);
   }
 
   async preload() {
@@ -364,8 +397,9 @@ class MoodFX {
   }
 
   draw() {
-    const { width: w, height: h } = this.canvas;
+    const w = this.cssW, h = this.cssH;
     const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (!this.active || !this.smoke.length) return;
     const t = this.time;
@@ -434,8 +468,7 @@ function initMotion() {
 
   let chapter: Chapter = "hero";
   let cooldown = false;
-  let moodReady = false;
-  let moodBusy = false;
+  let cookStarting = false;
   let moodTl: gsap.core.Timeline | null = null;
   let filmPlaying = false;
   let filmEnded = false;
@@ -455,16 +488,25 @@ function initMotion() {
   const poster = make?.querySelector<HTMLElement>("[data-film-poster]");
   const items = showcase ? Array.from(showcase.querySelectorAll<HTMLElement>("[data-drop]")) : [];
 
+  const veil = document.querySelector<HTMLElement>("[data-veil]");
+  const stages = [hero, make, showcase].filter(Boolean) as HTMLElement[];
+
   const api = {
     play: (from = 0) => playFilm(from),
     skip: () => skipFilm(),
     replay: () => replayFilm(),
     seekTime: (t: number) => seekTime(t),
     seekFrame: (f: number) => seekTime(frameToTime(f)),
+    timeScale: (n: number) => {
+      if (filmTl) filmTl.timeScale(n);
+    },
+    start: () => startCook(),
     duration: FILM_DURATION,
     time: 0,
+    frame: 0,
     playing: false,
     ended: false,
+    ready: false,
   };
   const apiLineup = {
     go: (i: number, immediate = false) => goProduct(i, immediate),
@@ -479,6 +521,15 @@ function initMotion() {
     document.documentElement.classList.toggle("is-locked", on);
     if (on) lenis.stop();
     else lenis.start();
+  }
+
+  function setStage(el: HTMLElement | null) {
+    stages.forEach((s) => s.classList.toggle("is-active", s === el));
+  }
+
+  function showVeil(on: boolean) {
+    if (!veil) return;
+    veil.hidden = !on;
   }
 
   function scrollToEl(el: HTMLElement | null, immediate = true) {
@@ -535,6 +586,8 @@ function initMotion() {
       }
     }
     api.time = filmTime;
+    api.frame = f;
+    api.ready = !!film?.ready;
   }
 
   function setFilmChrome() {
@@ -569,6 +622,7 @@ function initMotion() {
     if (!make || !film) return;
     chapter = "film";
     setLocked(true);
+    setStage(make);
     scrollToEl(make, true);
     killFilmTl();
     filmEnded = false;
@@ -594,6 +648,9 @@ function initMotion() {
         api.ended = true;
         applyFilmVisual(FILM_DURATION, false);
         setFilmChrome();
+        window.setTimeout(() => {
+          if (chapter === "film" && filmEnded && !filmPlaying) goProduct(0);
+        }, 900);
       },
     });
 
@@ -664,14 +721,12 @@ function initMotion() {
   function resetHeroVisual() {
     moodTl?.kill();
     moodTl = null;
-    moodReady = false;
-    moodBusy = false;
     if (moodFx) moodFx.active = false;
     hero?.classList.remove("is-mood");
     if (moodEl) gsap.set(moodEl, { opacity: 0 });
     if (logo) gsap.set(logo, { scale: 1, opacity: 1, filter: "none" });
     if (kicker) gsap.set(kicker, { opacity: 1, y: 0 });
-    if (instructionEl) instructionEl.textContent = "Swipe twice to cook";
+    if (instructionEl) instructionEl.textContent = "Tap or swipe to cook";
     setHeroDots(0);
   }
 
@@ -683,50 +738,69 @@ function initMotion() {
     if (moodEl) gsap.set(moodEl, { opacity: 1 });
     if (logo) gsap.set(logo, { scale: 1.1, opacity: 0, filter: "none" });
     if (kicker) gsap.set(kicker, { opacity: 0, y: -10 });
-    if (instructionEl) instructionEl.textContent = "Swipe to cook";
+    if (instructionEl) instructionEl.textContent = "Tap or swipe to cook";
     setHeroDots(1);
-    moodReady = true;
-    moodBusy = false;
   }
 
-  function playMood(immediate = false) {
-    if (!hero) return;
+  function playMood(immediate = false): Promise<void> {
+    if (!hero) return Promise.resolve();
     chapter = "mood";
     setLocked(true);
+    setStage(hero);
     scrollToEl(hero, true);
     moodTl?.kill();
     hero.classList.add("is-mood");
     if (immediate) {
       settleMoodVisual();
-      return;
+      return Promise.resolve();
     }
-    moodBusy = true;
-    moodReady = false;
     if (moodFx) {
       moodFx.active = true;
       if (moodFx.time < 0.2) moodFx.time = 0.6;
     }
     setHeroDots(1);
-    moodTl = gsap.timeline({
-      onComplete: () => {
-        settleMoodVisual();
-      },
-    });
-    if (moodEl) moodTl.to(moodEl, { opacity: 1, duration: 2.4, ease: "power2.inOut" }, 0);
-    if (logo) {
-      moodTl.to(logo, { scale: 1.1, opacity: 0, duration: 3.1, ease: "power2.inOut" }, 0.15);
-    }
-    if (kicker) moodTl.to(kicker, { opacity: 0, y: -10, duration: 1.4, ease: "power2.in" }, 0.2);
-    if (instructionEl) {
-      moodTl.to(instructionEl, { opacity: 0, duration: 0.5, ease: "power2.in" }, 2.2);
-      moodTl.add(() => {
-        instructionEl.textContent = "Swipe to cook";
+    return new Promise((resolve) => {
+      moodTl = gsap.timeline({
+        onComplete: () => {
+          settleMoodVisual();
+          resolve();
+        },
       });
-      moodTl.to(instructionEl, { opacity: 1, duration: 0.6, ease: "power2.out" });
+      if (moodEl) moodTl.to(moodEl, { opacity: 1, duration: 2.4, ease: "power2.inOut" }, 0);
+      if (logo) {
+        moodTl.to(logo, { scale: 1.1, opacity: 0, duration: 3.1, ease: "power2.inOut" }, 0.15);
+      }
+      if (kicker) moodTl.to(kicker, { opacity: 0, y: -10, duration: 1.4, ease: "power2.in" }, 0.2);
+      if (instructionEl) {
+        moodTl.to(instructionEl, { opacity: 0, duration: 0.5, ease: "power2.in" }, 2.2);
+      }
+      // Hard cap so the film starts even if a tween hangs
+      moodTl.to({}, { duration: 0.2 }, 3.0);
+    });
+  }
+
+  async function startCook() {
+    if (cookStarting || filmPlaying) return;
+    if (chapter === "film" && !filmEnded) return;
+    if (chapter === "lineup" || chapter === "rest") return;
+    cookStarting = true;
+    setLocked(true);
+    showVeil(!!film && !film.ready);
+    try {
+      const intro = playMood(false);
+      const ready = film ? film.whenReady() : Promise.resolve();
+      await Promise.all([intro, ready]);
+      showVeil(false);
+      if (moodFx) moodFx.active = false;
+      playFilm(0);
+    } finally {
+      showVeil(false);
+      cookStarting = false;
     }
   }
 
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
+
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
     const x0 = from * Math.min(window.innerWidth * 0.92, 560);
     const y0 = -window.innerHeight * 0.46;
@@ -796,6 +870,7 @@ function initMotion() {
     i = Math.max(0, Math.min(items.length - 1, i));
     chapter = "lineup";
     setLocked(true);
+    setStage(showcase);
     scrollToEl(showcase, true);
     if (pager) pager.hidden = false;
 
@@ -855,6 +930,7 @@ function initMotion() {
     if (pager) pager.hidden = true;
     setFilmChrome();
     resetHeroVisual();
+    setStage(hero);
     scrollToEl(hero, true);
   }
 
@@ -879,6 +955,7 @@ function initMotion() {
     }
     if (!filmEnded) skipFilm();
     setFilmChrome();
+    setStage(make);
     scrollToEl(make, true);
   }
 
@@ -886,27 +963,17 @@ function initMotion() {
     chapter = "rest";
     if (pager) pager.hidden = true;
     setFilmChrome();
+    setStage(null);
     setLocked(false);
     scrollToEl(anchor ?? story, false);
   }
 
   function intent(dir: 1 | -1) {
     if (cooldown) return;
-    if (chapter === "hero") {
+    if (chapter === "hero" || chapter === "mood") {
       if (dir === 1) {
         pulse();
-        playMood(false);
-      }
-      return;
-    }
-    if (chapter === "mood") {
-      if (moodBusy || !moodReady) return;
-      if (dir === 1) {
-        pulse();
-        playFilm(0);
-      } else {
-        pulse();
-        goHero();
+        void startCook();
       }
       return;
     }
@@ -963,10 +1030,12 @@ function initMotion() {
         }
         return;
       }
+      // preventDefault only on wheel so the page does not fight the locked body;
+      // touch uses passive listeners and never calls this.
       e.preventDefault();
-      if (filmPlaying || lineupBusy || cooldown) return;
+      if (filmPlaying || lineupBusy || cooldown || cookStarting) return;
       wheelAcc += e.deltaY;
-      if (Math.abs(wheelAcc) < 72) return;
+      if (Math.abs(wheelAcc) < 48) return;
       const dir: 1 | -1 = wheelAcc > 0 ? 1 : -1;
       wheelAcc = 0;
       intent(dir);
@@ -974,44 +1043,109 @@ function initMotion() {
     { passive: false },
   );
 
-  let touchX = 0;
-  let touchY = 0;
+  // Pointer + touch (all passive). Taps and swipes both start the film on the hero.
+  // Do not use scroll events: the body is overflow-locked.
+  let ptrX = 0;
+  let ptrY = 0;
+  let ptrDown = false;
+  let lastGestureAt = 0;
+  const ignoreSel = "button, a, [data-mobile-nav], [data-film-ctrl], [data-pager], input, textarea";
+
+  function shouldIgnore(target: EventTarget | null) {
+    return !!(target as HTMLElement | null)?.closest(ignoreSel);
+  }
+
+  function pointerBegan(x: number, y: number) {
+    ptrX = x;
+    ptrY = y;
+    ptrDown = true;
+  }
+
+  function pointerEnded(x: number, y: number) {
+    if (!ptrDown) return;
+    ptrDown = false;
+    const now = performance.now();
+    if (now - lastGestureAt < 350) return;
+    const dx = x - ptrX;
+    const dy = y - ptrY;
+    const dist = Math.hypot(dx, dy);
+    let dir: 1 | -1 = 1;
+    if (dist >= 24) {
+      dir = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 1 : -1) : dx < 0 ? 1 : -1;
+      // Any swipe on the hero starts the film (forward).
+      if (chapter === "hero" || chapter === "mood") dir = 1;
+    } else {
+      // Tap — always advance / start cooking
+      dir = 1;
+    }
+    if (chapter === "rest") {
+      if (dir === -1 && story && window.scrollY <= story.offsetTop + 4) {
+        if (!cooldown) {
+          pulse();
+          goProduct(items.length - 1, true);
+        }
+      }
+      return;
+    }
+    lastGestureAt = now;
+    intent(dir);
+  }
+
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (shouldIgnore(e.target)) return;
+      pointerBegan(e.clientX, e.clientY);
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "pointerup",
+    (e) => {
+      if (shouldIgnore(e.target)) return;
+      pointerEnded(e.clientX, e.clientY);
+    },
+    { passive: true },
+  );
+  document.addEventListener("pointercancel", () => { ptrDown = false; }, { passive: true });
+
   document.addEventListener(
     "touchstart",
     (e) => {
-      const t = e.changedTouches[0];
-      touchX = t.clientX;
-      touchY = t.clientY;
+      if (shouldIgnore(e.target)) return;
+      const touch = e.changedTouches[0];
+      if (touch) pointerBegan(touch.clientX, touch.clientY);
     },
     { passive: true },
   );
   document.addEventListener(
     "touchmove",
     (e) => {
-      if (chapter === "rest") return;
-      if ((e.target as HTMLElement | null)?.closest("button, a, [data-mobile-nav]")) return;
-      e.preventDefault();
+      // Track only — passive, no preventDefault.
+      void e;
     },
-    { passive: false },
+    { passive: true },
   );
   document.addEventListener(
     "touchend",
     (e) => {
-      const t = e.changedTouches[0];
-      const dx = t.clientX - touchX;
-      const dy = t.clientY - touchY;
-      if (Math.abs(dy) < 56 || Math.abs(dy) < Math.abs(dx) * 1.05) return;
-      const dir: 1 | -1 = dy < 0 ? 1 : -1;
-      if (chapter === "rest") {
-        if (dir === -1 && story && window.scrollY <= story.offsetTop + 4) {
-          if (!cooldown) {
-            pulse();
-            goProduct(items.length - 1, true);
-          }
-        }
-        return;
-      }
-      intent(dir);
+      if (shouldIgnore(e.target)) return;
+      const touch = e.changedTouches[0];
+      if (touch) pointerEnded(touch.clientX, touch.clientY);
+    },
+    { passive: true },
+  );
+
+  hero?.addEventListener(
+    "click",
+    (e) => {
+      if (shouldIgnore(e.target)) return;
+      if (chapter !== "hero" && chapter !== "mood") return;
+      const now = performance.now();
+      if (now - lastGestureAt < 350) return;
+      lastGestureAt = now;
+      intent(1);
     },
     { passive: true },
   );
@@ -1099,11 +1233,13 @@ function initMotion() {
     __chapter?: () => Chapter;
     __goChapter?: (name: Chapter, opts?: { product?: number; immediate?: boolean }) => void;
     __intro?: { play: (immediate?: boolean) => void };
+    __startCook?: () => void;
   };
   win.__lenis = lenis;
   win.__film = api;
   win.__lineup = apiLineup;
   win.__intro = { play: (immediate = false) => playMood(immediate) };
+  win.__startCook = () => startCook();
   win.__chapter = () => chapter;
   win.__goChapter = (name, opts) => {
     if (name === "hero") goHero();
@@ -1112,6 +1248,7 @@ function initMotion() {
       if (opts?.immediate) {
         chapter = "film";
         setLocked(true);
+        setStage(make);
         scrollToEl(make, true);
         seekTime(typeof opts.product === "number" ? opts.product : filmTime);
       } else if (!filmEnded && filmTime <= 0) playFilm(0);
@@ -1121,5 +1258,6 @@ function initMotion() {
   };
 
   applyCopy(0, true);
+  setStage(hero);
   window.addEventListener("load", () => ScrollTrigger.refresh());
 }

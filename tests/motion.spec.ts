@@ -46,13 +46,13 @@ async function openLineup(page: import("@playwright/test").Page, index: number, 
   else await page.waitForTimeout(200);
 }
 
-test("hero shows swipe-twice instruction; logo stays; film still hits hold and smash", async ({ page }, info) => {
+test("hero shows tap-or-swipe instruction; logo stays; film still hits hold and smash", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "motion check is for the 390x844 phone frame");
   await page.goto("./");
   await page.locator(".hero__logo").waitFor({ state: "visible" });
   await page.waitForTimeout(500);
 
-  await expect(page.getByText(/swipe twice to cook/i)).toBeVisible();
+  await expect(page.getByText(/tap or swipe to cook/i)).toBeVisible();
   const logoOpacity = await page.locator("[data-hero-logo]").evaluate((el) => Number(getComputedStyle(el).opacity));
   expect(logoOpacity).toBeGreaterThan(0.85);
   const chapter = await page.evaluate(() => (window as unknown as { __chapter: () => string }).__chapter());

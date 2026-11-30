@@ -16,8 +16,20 @@ export default defineConfig({
     timeout: 60_000,
   },
   projects: [
-    { name: "mobile", use: { viewport: { width: 390, height: 844 } } },
-    { name: "tablet", use: { viewport: { width: 768, height: 1024 } } },
-    { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
+    { name: "mobile", testIgnore: /touch\.spec/, use: { viewport: { width: 390, height: 844 } } },
+    { name: "tablet", testIgnore: /touch\.spec/, use: { viewport: { width: 768, height: 1024 } } },
+    { name: "desktop", testIgnore: /touch\.spec/, use: { viewport: { width: 1440, height: 900 } } },
+    {
+      name: "android",
+      testMatch: /touch\.spec/,
+      use: {
+        viewport: { width: 412, height: 915 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 15; A024) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      },
+    },
   ],
 });
