@@ -1,6 +1,6 @@
 # Patyfy — Taste that lingers
 
-Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. Built to feel like a scroll-driven film: Lenis smooth scroll, GSAP ScrollTrigger, transform and opacity only, sticky 9:16 scenes, `prefers-reduced-motion` respected.
+Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. The Patyfy logo stays put; one swipe plays the making film as a 23-second timeline. After that, each product is its own swipe, dropped in with a slow physics bounce. `prefers-reduced-motion` is respected.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 
@@ -10,9 +10,9 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-The main scroll is a continuous 9:16 film, not a slideshow: 160 WebP frames (optical-flow morphs + Ken Burns push + mid-transition rack-focus) scrubbed on a `<canvas>` like an Apple product page. Mobile set (540×968) is **3.09 MB**. Lenis lerp 0.08 and GSAP `scrub: 1` give inertia. Grill, smash and melt pull heavy smoke/steam sprite layers; each smash fires a puff burst and sizzle sparks, synced to the scroll. Type reveals with a mask and blur-in on each beat.
+The making sequence is a continuous 9:16 film, not a slideshow: 160 WebP frames (optical-flow morphs + Ken Burns push + mid-transition rack-focus) drawn to a `<canvas>`. After the hero, a single swipe, wheel or key (debounced) autoplays the film in **23.3 seconds**, with longer holds on each beat and eased transitions. Input is locked while it plays (Lenis stopped); a tiny Skip / Replay control is in the corner. Grill, smash and melt pull heavy smoke/steam sprite layers; each smash fires a puff burst and sizzle sparks, synced to the playhead. Type reveals with a mask and blur-in on each beat. Mobile set (540×968) is **3.09 MB**.
 
-After the film, a lineup showcase bounce-drops each item in from left or right (squash-and-stretch, landing shadow).
+Then the lineup is snap-paged: each swipe advances exactly one product, which drops in alternately from left or right with a ~1.9 s damped spring (three diminishing bounces, subtle squash, a shadow that tightens on landing). The previous item exits gently. Swipe back works. A counter and dots sit at the bottom.
 
 ## Making sequence (stills)
 

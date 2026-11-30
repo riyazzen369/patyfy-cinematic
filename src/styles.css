@@ -210,13 +210,12 @@ h2 span {
 /* Hero — 9:16 first */
 .hero {
   position: relative;
-  height: 170vh;
-}
-.hero__stage {
-  position: sticky;
-  top: 0;
   height: 100dvh;
   height: 100svh;
+}
+.hero__stage {
+  position: relative;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -251,7 +250,24 @@ h2 span {
   text-transform: uppercase;
   font-size: 0.7rem;
   color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
 }
+.hero__chevron {
+  width: 8px;
+  height: 8px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+  animation: chevron-nudge 1.8s ease-in-out infinite;
+}
+@keyframes chevron-nudge {
+  0%, 100% { opacity: 0.4; transform: rotate(45deg) translate3d(-2px, -2px, 0); }
+  50% { opacity: 1; transform: rotate(45deg) translate3d(2px, 2px, 0); }
+}
+html.is-reduced .hero__chevron { animation: none; }
 
 /* Sticky cinematic scenes — one sticky viewport, section is taller for scrub */
 .scene {
@@ -444,17 +460,16 @@ h2 span {
 }
 
 
-/* Making sequence — one sticky 9:16 theatre, scroll-scrubbed */
+/* Making sequence — one 9:16 theatre, plays on a single swipe */
 .make {
   position: relative;
-  height: 1400vh;
+  height: 100dvh;
+  height: 100svh;
   background: #000;
 }
 .make__pin {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  height: 100svh;
+  position: relative;
+  height: 100%;
   overflow: hidden;
   background: #000;
 }
@@ -649,17 +664,16 @@ h2 span {
   filter: blur(10px);
 }
 
-/* Product showcase — bounce-dropped from left / right */
+/* Product showcase — one product per swipe, slow physics bounce */
 .showcase {
   position: relative;
-  height: 850vh;
+  height: 100dvh;
+  height: 100svh;
   background: #0a0a0b;
 }
 .showcase__pin {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  height: 100svh;
+  position: relative;
+  height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -745,6 +759,88 @@ h2 span {
   padding: 1rem;
 }
 
+
+html.is-locked,
+html.is-locked body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  height: 100%;
+}
+
+.make__ctrl {
+  position: absolute;
+  right: 1.25rem;
+  bottom: calc(1.55rem + env(safe-area-inset-bottom));
+  z-index: 8;
+  margin: 0;
+  padding: 0.45rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.make__ctrl:hover,
+.make__ctrl:focus-visible { color: var(--white); }
+.make__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(1.7rem + env(safe-area-inset-bottom));
+  z-index: 7;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.showcase__pager {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(1.15rem + env(safe-area-inset-bottom));
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  pointer-events: auto;
+}
+.showcase__count {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.showcase__dots {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+.showcase__dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+}
+.showcase__dot.is-active {
+  background: var(--red);
+  transform: scale(1.25);
+}
+.showcase__dot:focus-visible { outline: 1px solid var(--white); outline-offset: 3px; }
+
 /* Tablet */
 @media (min-width: 768px) {
   :root { --header: 4.4rem; }
@@ -807,6 +903,7 @@ h2 span {
   .make__chip { left: 4.5rem; padding-inline: 0; }
   .make__copy { left: 4.5rem; right: 40%; }
   .make__progress { left: 4.5rem; right: 4.5rem; }
+  .make__ctrl { right: 4.5rem; }
   .make__copy h2 { font-size: clamp(4rem, 7vw, 7.2rem); }
   .showcase__pin { padding-inline: 4.5rem; }
   .drop__img { width: min(32vw, 24rem); }
@@ -824,7 +921,9 @@ h2 span {
   .scene__copy { position: absolute; }
   .make { height: auto; }
   .make__pin { position: relative; height: auto; min-height: 100dvh; }
-  .make__fx, .make__grain, .make__leak, .make__progress, .make__tick { display: none; }
+  .make__fx, .make__grain, .make__leak, .make__progress, .make__tick,
+  .make__ctrl, .make__hint { display: none; }
+  .hero__scroll { display: none; }
   .make__film { position: relative; }
   .make__copy {
     position: relative;
@@ -840,6 +939,7 @@ h2 span {
   .make__hud { position: relative; padding: 0; }
   .showcase { height: auto; }
   .showcase__pin { position: relative; height: auto; display: grid; gap: 3rem; padding: 4rem 1.25rem; }
+  .showcase__pager { display: none; }
   .drop {
     position: relative;
     inset: auto;

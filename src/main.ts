@@ -9,9 +9,6 @@ gsap.registerPlugin(ScrollTrigger);
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FILM_COUNT = 160;
 const BEATS = [0, 22, 44, 66, 88, 110, 132];
-const MAKE_VIEWS = 13; // ~1.85× the original 7-beat pin
-const SHOWCASE_UNIT_VIEWS = 1.25;
-
 const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-btn]");
 const mobileNav = document.querySelector<HTMLElement>("[data-mobile-nav]");
 
@@ -277,6 +274,55 @@ class SmokeFX {
   }
 }
 
+const FILM_SEGS: { from: number; to: number; dur: number; ease: string }[] = [
+  { from: 0, to: 14, dur: 3.0, ease: "none" },
+  { from: 14, to: 22, dur: 0.85, ease: "sine.inOut" },
+  { from: 22, to: 36, dur: 2.4, ease: "none" },
+  { from: 36, to: 44, dur: 0.85, ease: "sine.inOut" },
+  { from: 44, to: 58, dur: 2.8, ease: "none" },
+  { from: 58, to: 66, dur: 0.85, ease: "sine.inOut" },
+  { from: 66, to: 80, dur: 2.4, ease: "none" },
+  { from: 80, to: 88, dur: 0.85, ease: "sine.inOut" },
+  { from: 88, to: 102, dur: 2.4, ease: "none" },
+  { from: 102, to: 110, dur: 0.85, ease: "sine.inOut" },
+  { from: 110, to: 124, dur: 2.0, ease: "none" },
+  { from: 124, to: 132, dur: 0.85, ease: "sine.inOut" },
+  { from: 132, to: 159, dur: 3.2, ease: "none" },
+];
+const FILM_DURATION = FILM_SEGS.reduce((sum, seg) => sum + seg.dur, 0);
+
+function frameToTime(frame: number) {
+  let t = 0;
+  for (const seg of FILM_SEGS) {
+    if (frame <= seg.to) {
+      const span = seg.to - seg.from || 1;
+      return t + ((frame - seg.from) / span) * seg.dur;
+    }
+    t += seg.dur;
+  }
+  return FILM_DURATION;
+}
+
+function timeToFrame(time: number) {
+  let t = 0;
+  for (const seg of FILM_SEGS) {
+    if (time <= t + seg.dur) {
+      const u = (time - t) / seg.dur;
+      return seg.from + u * (seg.to - seg.from);
+    }
+    t += seg.dur;
+  }
+  return FILM_COUNT - 1;
+}
+
+function beatIndex(frame: number) {
+  let idx = 0;
+  for (let i = 0; i < BEATS.length; i++) if (frame >= BEATS[i]) idx = i;
+  return idx;
+}
+
+type Chapter = "hero" | "film" | "lineup" | "rest";
+
 if (reduced) {
   document.documentElement.classList.add("is-reduced");
 } else {
@@ -290,171 +336,592 @@ function initMotion() {
     wheelMultiplier: 0.85,
     touchMultiplier: 1.1,
     autoRaf: false,
-    anchors: true,
+    anchors: false,
   });
   lenis.on("scroll", ScrollTrigger.update);
   gsap.ticker.add((time) => {
-    lenis.raf(time * 1000);
+    if (!lenis.isStopped) lenis.raf(time * 1000);
   });
   gsap.ticker.lagSmoothing(0);
-  (window as Window & { __lenis?: Lenis }).__lenis = lenis;
+  lenis.stop();
 
-  const hero = document.querySelector("[data-hero]");
+  const hero = document.querySelector<HTMLElement>("[data-hero]");
+  const make = document.querySelector<HTMLElement>("[data-make]");
+  const showcase = document.querySelector<HTMLElement>("[data-showcase]");
+  const story = document.querySelector<HTMLElement>("#story");
+  const filmCanvas = document.querySelector<HTMLCanvasElement>("[data-film]");
+  const fxCanvas = document.querySelector<HTMLCanvasElement>("[data-fx]");
+  const ctrlBtn = document.querySelector<HTMLButtonElement>("[data-film-ctrl]");
+  const hintEl = document.querySelector<HTMLElement>("[data-film-hint]");
+  const pager = document.querySelector<HTMLElement>("[data-pager]");
+  const countEl = document.querySelector<HTMLElement>("[data-count]");
+  const dotsWrap = document.querySelector<HTMLElement>("[data-dots]");
+
+  let chapter: Chapter = "hero";
+  let cooldown = false;
+  let filmPlaying = false;
+  let filmEnded = false;
+  let filmTime = 0;
+  let filmTl: gsap.core.Timeline | null = null;
+  let copyIdx = 0;
+  let lineupIndex = 0;
+  let lineupBusy = false;
+  let shownLineup = false;
+
+  const film = filmCanvas ? new FilmScrub(filmCanvas) : null;
+  const fx = fxCanvas ? new SmokeFX(fxCanvas) : null;
+  const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
+  const bar = make?.querySelector<HTMLElement>("[data-progress-bar]");
+  const leak = make?.querySelector<HTMLElement>("[data-leak]");
+  const poster = make?.querySelector<HTMLElement>("[data-film-poster]");
+  const items = showcase ? Array.from(showcase.querySelectorAll<HTMLElement>("[data-drop]")) : [];
+
+  const api = {
+    play: (from = 0) => playFilm(from),
+    skip: () => skipFilm(),
+    replay: () => replayFilm(),
+    seekTime: (t: number) => seekTime(t),
+    seekFrame: (f: number) => seekTime(frameToTime(f)),
+    duration: FILM_DURATION,
+    time: 0,
+    playing: false,
+    ended: false,
+  };
+  const apiLineup = {
+    go: (i: number, immediate = false) => goProduct(i, immediate),
+    index: 0,
+    count: items.length,
+    busy: false,
+  };
+
+  document.documentElement.classList.add("is-locked");
+
+  function setLocked(on: boolean) {
+    document.documentElement.classList.toggle("is-locked", on);
+    if (on) lenis.stop();
+    else lenis.start();
+  }
+
+  function scrollToEl(el: HTMLElement | null, immediate = true) {
+    if (!el) return;
+    const y = Math.round(el.getBoundingClientRect().top + window.scrollY);
+    if (!lenis.isStopped && !immediate) lenis.scrollTo(y, { immediate: false });
+    else window.scrollTo(0, y);
+  }
+
+  function applyCopy(i: number, immediate = false) {
+    if (!copies.length) return;
+    i = Math.max(0, Math.min(copies.length - 1, i));
+    if (i === copyIdx && !immediate) return;
+    const prev = copyIdx;
+    copyIdx = i;
+    if (immediate) {
+      gsap.set(copies, { opacity: 0, y: 28, filter: "blur(10px)", clipPath: "inset(85% 0 0 0)" });
+      gsap.set(copies[i], { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)" });
+      return;
+    }
+    if (copies[prev] && prev !== i) {
+      gsap.to(copies[prev], { opacity: 0, y: -18, filter: "blur(8px)", duration: 0.32, ease: "power2.in", overwrite: "auto" });
+    }
+    gsap.fromTo(
+      copies[i],
+      { opacity: 0, y: 28, filter: "blur(10px)", clipPath: "inset(85% 0 0 0)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)", duration: 0.55, ease: "power2.out", overwrite: "auto" },
+    );
+  }
+
+  function applyFilmVisual(time: number, immediateCopy = false) {
+    filmTime = Math.max(0, Math.min(FILM_DURATION, time));
+    const f = timeToFrame(filmTime);
+    if (film) film.target = f;
+    if (fx) {
+      fx.progress = filmTime / FILM_DURATION;
+      fx.sync(f);
+    }
+    if (bar) gsap.set(bar, { scaleX: filmTime / FILM_DURATION });
+    if (leak) {
+      const p = filmTime / FILM_DURATION;
+      const opac = p < 0.15 ? 0.1 : p < 0.3 ? 0.16 : p < 0.45 ? 0.22 : p < 0.6 ? 0.32 : p < 0.75 ? 0.28 : p < 0.88 ? 0.12 : 0.08;
+      gsap.set(leak, { opacity: opac });
+    }
+    applyCopy(beatIndex(f), immediateCopy);
+    api.time = filmTime;
+  }
+
+  function setFilmChrome() {
+    if (!ctrlBtn || !hintEl) return;
+    if (chapter !== "film") {
+      ctrlBtn.hidden = true;
+      hintEl.hidden = true;
+      return;
+    }
+    if (filmPlaying) {
+      ctrlBtn.hidden = false;
+      ctrlBtn.textContent = "Skip";
+      hintEl.hidden = true;
+    } else if (filmEnded) {
+      ctrlBtn.hidden = false;
+      ctrlBtn.textContent = "Replay";
+      hintEl.hidden = false;
+    } else {
+      ctrlBtn.hidden = true;
+      hintEl.hidden = true;
+    }
+  }
+
+  function killFilmTl() {
+    filmTl?.kill();
+    filmTl = null;
+    filmPlaying = false;
+    api.playing = false;
+  }
+
+  function playFilm(fromTime = 0) {
+    if (!make || !film) return;
+    chapter = "film";
+    setLocked(true);
+    scrollToEl(make, true);
+    killFilmTl();
+    filmEnded = false;
+    api.ended = false;
+    applyFilmVisual(fromTime, true);
+    filmPlaying = true;
+    api.playing = true;
+    setFilmChrome();
+
+    const remaining = FILM_SEGS.reduce<{ from: number; to: number; dur: number; ease: string; start: number }[]>((acc, seg) => {
+      const start = acc.length ? acc[acc.length - 1].start + acc[acc.length - 1].dur : 0;
+      acc.push({ ...seg, start });
+      return acc;
+    }, []).filter((seg) => fromTime < seg.start + seg.dur);
+
+    const proxy = { t: fromTime };
+    filmTl = gsap.timeline({
+      onUpdate: () => applyFilmVisual(proxy.t, false),
+      onComplete: () => {
+        filmPlaying = false;
+        filmEnded = true;
+        api.playing = false;
+        api.ended = true;
+        applyFilmVisual(FILM_DURATION, false);
+        setFilmChrome();
+      },
+    });
+
+    remaining.forEach((seg, i) => {
+      const segOrigin = fromTime > seg.start ? fromTime : seg.start;
+      const startFrame = timeToFrame(segOrigin);
+      const destT = seg.start + seg.dur;
+      const dur = Math.max(0.01, destT - segOrigin);
+      // If we resume mid-segment, ease linearly for the remainder
+      const ease = fromTime > seg.start ? "none" : seg.ease;
+      if (i === 0) proxy.t = segOrigin;
+      filmTl!.to(proxy, { t: destT, duration: dur, ease }, i === 0 ? 0 : ">");
+      void startFrame;
+    });
+  }
+
+  function skipFilm() {
+    if (chapter !== "film") return;
+    killFilmTl();
+    filmEnded = true;
+    api.ended = true;
+    applyFilmVisual(FILM_DURATION, true);
+    setFilmChrome();
+  }
+
+  function replayFilm() {
+    playFilm(0);
+  }
+
+  function seekTime(t: number) {
+    killFilmTl();
+    const atEnd = t >= FILM_DURATION - 0.001;
+    filmEnded = atEnd;
+    api.ended = atEnd;
+    applyFilmVisual(t, true);
+    setFilmChrome();
+  }
+
+  // Hero load-in — logo stays put after this
   if (hero) {
     const logo = hero.querySelector("[data-hero-logo]");
     const kicker = hero.querySelector("[data-hero-kicker]");
     const scrollCue = hero.querySelector("[data-hero-scroll]");
-    const tl = gsap.timeline({
-      scrollTrigger: { trigger: hero, start: "top top", end: "bottom bottom", scrub: 1 },
-    });
-    gsap.set(logo, { scale: 0.82, opacity: 0.4 });
-    gsap.set([kicker, scrollCue], { opacity: 0, y: 16 });
-    tl.to(logo, { scale: 1, opacity: 1, ease: "none", duration: 0.45 }, 0)
-      .to(kicker, { opacity: 1, y: 0, ease: "none", duration: 0.2 }, 0.12)
-      .to(scrollCue, { opacity: 1, y: 0, ease: "none", duration: 0.18 }, 0.22)
-      .to(logo, { scale: 1.04, ease: "none", duration: 0.55 }, 0.5)
-      .to([kicker, scrollCue], { opacity: 0, y: -12, ease: "none", duration: 0.25 }, 0.62)
-      .to(logo, { opacity: 0.15, ease: "none", duration: 0.3 }, 0.72);
+    gsap.set(logo, { scale: 0.86, opacity: 0 });
+    gsap.set([kicker, scrollCue], { opacity: 0, y: 12 });
+    const intro = gsap.timeline({ defaults: { ease: "power2.out" } });
+    intro
+      .to(logo, { scale: 1, opacity: 1, duration: 1.15 }, 0.1)
+      .to(kicker, { opacity: 1, y: 0, duration: 0.6 }, 0.45)
+      .to(scrollCue, { opacity: 1, y: 0, duration: 0.55 }, 0.7);
   }
 
-  const make = document.querySelector<HTMLElement>("[data-make]");
-  const filmCanvas = document.querySelector<HTMLCanvasElement>("[data-film]");
-  const fxCanvas = document.querySelector<HTMLCanvasElement>("[data-fx]");
-  if (make && filmCanvas && fxCanvas) {
-    const film = new FilmScrub(filmCanvas);
-    const fx = new SmokeFX(fxCanvas);
-    const copies = Array.from(make.querySelectorAll<HTMLElement>("[data-copy]"));
-    const bar = make.querySelector<HTMLElement>("[data-progress-bar]");
-    const leak = make.querySelector<HTMLElement>("[data-leak]");
-    const poster = make.querySelector<HTMLElement>("[data-film-poster]");
+  function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
+    const shadow = el.querySelector<HTMLElement>(".drop__shadow");
+    const x0 = from * Math.min(window.innerWidth * 0.92, 560);
+    const y0 = -window.innerHeight * 0.46;
+    gsap.set(el, { x: x0, y: y0, rotation: from * 13, scaleX: 1, scaleY: 1.06, opacity: 0, zIndex: 2 });
+    if (shadow) gsap.set(shadow, { opacity: 0, scaleX: 0.2 });
+    const tl = gsap.timeline({ onComplete: onDone });
+    tl.to(el, { opacity: 1, duration: 0.14, ease: "none" }, 0)
+      .to(el, { x: 0, rotation: 0, duration: 0.64, ease: "power2.in" }, 0)
+      .to(el, { y: 0, duration: 0.64, ease: "power3.in" }, 0)
+      .to(el, { scaleY: 0.86, scaleX: 1.12, duration: 0.1, ease: "power2.out" }, 0.64)
+      .to(el, { scaleY: 1.07, scaleX: 0.95, y: -52, duration: 0.3, ease: "power2.out" }, 0.74)
+      .to(el, { scaleY: 0.94, scaleX: 1.05, y: 0, duration: 0.22, ease: "power2.in" }, 1.04)
+      .to(el, { scaleY: 1.03, scaleX: 0.98, y: -20, duration: 0.22, ease: "power2.out" }, 1.26)
+      .to(el, { scaleY: 0.99, scaleX: 1.01, y: 0, duration: 0.18, ease: "power2.in" }, 1.48)
+      .to(el, { scaleY: 1, scaleX: 1, y: 0, duration: 0.28, ease: "power2.out" }, 1.66);
+    if (shadow) {
+      tl.to(shadow, { opacity: 0.6, scaleX: 1.15, duration: 0.1, ease: "power2.out" }, 0.64)
+        .to(shadow, { opacity: 0.28, scaleX: 0.7, duration: 0.3, ease: "power2.out" }, 0.74)
+        .to(shadow, { opacity: 0.55, scaleX: 1.05, duration: 0.22, ease: "power2.in" }, 1.04)
+        .to(shadow, { opacity: 0.35, scaleX: 0.82, duration: 0.22, ease: "power2.out" }, 1.26)
+        .to(shadow, { opacity: 0.5, scaleX: 1, duration: 0.18, ease: "power2.in" }, 1.48)
+        .to(shadow, { opacity: 0.48, scaleX: 1, duration: 0.28, ease: "power2.out" }, 1.66);
+    }
+    // total 1.94s — damped spring, 3 diminishing bounces
+  }
 
-    gsap.set(copies, { opacity: 0, y: 28, filter: "blur(10px)", clipPath: "inset(85% 0 0 0)" });
-    gsap.set(copies[0], { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)" });
+  function exitOut(el: HTMLElement, onDone?: () => void) {
+    const shadow = el.querySelector<HTMLElement>(".drop__shadow");
+    const tl = gsap.timeline({ onComplete: onDone });
+    tl.to(el, { y: 36, opacity: 0, scale: 0.96, duration: 0.48, ease: "power2.inOut", overwrite: "auto" }, 0);
+    if (shadow) tl.to(shadow, { opacity: 0, scaleX: 0.4, duration: 0.4, ease: "power2.in" }, 0);
+    gsap.set(el, { zIndex: 1 });
+  }
 
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: make,
-        start: "top top",
-        end: () => "+=" + window.innerHeight * MAKE_VIEWS,
-        scrub: 1,
-        onUpdate: (self) => {
-          const f = self.progress * (FILM_COUNT - 1);
-          film.target = f;
-          fx.progress = self.progress;
-          fx.sync(f);
-        },
-      },
+  function updatePager() {
+    if (!countEl || !dotsWrap) return;
+    const n = items.length;
+    countEl.textContent = `${String(lineupIndex + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}`;
+    dotsWrap.querySelectorAll<HTMLElement>(".showcase__dot").forEach((dot, i) => {
+      dot.classList.toggle("is-active", i === lineupIndex);
+      if (i === lineupIndex) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
     });
+  }
 
-    const beat = 1;
-    const n = copies.length;
-    for (let i = 0; i < n; i++) {
-      const t0 = i * beat;
-      if (i === 0) {
-        tl.to(copies[0], { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)", duration: 0.18, ease: "power2.out" }, 0);
+  if (dotsWrap && items.length) {
+    items.forEach((el, i) => {
+      const title = el.querySelector("h2")?.textContent?.replace(/\s+/g, " ").trim() || `Item ${i + 1}`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "showcase__dot";
+      btn.setAttribute("aria-label", title);
+      btn.addEventListener("click", () => {
+        if (chapter !== "lineup" || lineupBusy || i === lineupIndex) return;
+        goProduct(i);
+      });
+      dotsWrap.appendChild(btn);
+    });
+  }
+
+  items.forEach((el) => {
+    gsap.set(el, { opacity: 0, y: -40, x: 0 });
+  });
+
+  function goProduct(i: number, immediate = false) {
+    if (!items.length || !showcase) return;
+    i = Math.max(0, Math.min(items.length - 1, i));
+    chapter = "lineup";
+    setLocked(true);
+    scrollToEl(showcase, true);
+    if (pager) pager.hidden = false;
+
+    const prev = shownLineup ? lineupIndex : -1;
+    const next = items[i];
+    const from = next.dataset.from === "left" ? -1 : 1;
+
+    if (immediate) {
+      items.forEach((el, j) => {
+        gsap.killTweensOf(el);
+        const shadow = el.querySelector<HTMLElement>(".drop__shadow");
+        if (j === i) {
+          gsap.set(el, { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, scale: 1, opacity: 1, zIndex: 2 });
+          if (shadow) gsap.set(shadow, { opacity: 0.48, scaleX: 1 });
+        } else {
+          gsap.set(el, { opacity: 0, zIndex: 0 });
+          if (shadow) gsap.set(shadow, { opacity: 0 });
+        }
+      });
+      lineupIndex = i;
+      shownLineup = true;
+      lineupBusy = false;
+      apiLineup.index = i;
+      apiLineup.busy = false;
+      updatePager();
+      return;
+    }
+
+    lineupBusy = true;
+    apiLineup.busy = true;
+    const finish = () => {
+      lineupIndex = i;
+      shownLineup = true;
+      lineupBusy = false;
+      apiLineup.index = i;
+      apiLineup.busy = false;
+      updatePager();
+    };
+
+    if (prev >= 0 && prev !== i) {
+      exitOut(items[prev]);
+      bounceIn(next, from, finish);
+    } else {
+      bounceIn(next, from, finish);
+    }
+    lineupIndex = i;
+    apiLineup.index = i;
+    updatePager();
+  }
+
+  function goHero() {
+    killFilmTl();
+    filmPlaying = false;
+    api.playing = false;
+    chapter = "hero";
+    setLocked(true);
+    if (pager) pager.hidden = true;
+    setFilmChrome();
+    scrollToEl(hero, true);
+  }
+
+  function goFilmEnded() {
+    chapter = "film";
+    setLocked(true);
+    if (pager) pager.hidden = true;
+    if (!filmEnded && filmTime <= 0) {
+      playFilm(0);
+      return;
+    }
+    if (!filmEnded) skipFilm();
+    setFilmChrome();
+    scrollToEl(make, true);
+  }
+
+  function goRest(anchor?: HTMLElement | null) {
+    chapter = "rest";
+    if (pager) pager.hidden = true;
+    setFilmChrome();
+    setLocked(false);
+    scrollToEl(anchor ?? story, false);
+  }
+
+  function intent(dir: 1 | -1) {
+    if (cooldown) return;
+    if (chapter === "hero") {
+      if (dir === 1) {
+        pulse();
+        playFilm(0);
+      }
+      return;
+    }
+    if (chapter === "film") {
+      if (filmPlaying) return;
+      if (dir === 1) {
+        pulse();
+        goProduct(0);
       } else {
-        tl.to(copies[i], { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0 0 0)", duration: 0.22, ease: "power2.out" }, t0 + 0.06);
-        tl.to(copies[i - 1], { opacity: 0, y: -18, filter: "blur(8px)", duration: 0.16, ease: "power2.in" }, t0);
+        pulse();
+        goHero();
       }
+      return;
     }
-    if (bar) tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: n * beat }, 0);
-    if (leak) {
-      tl.to(leak, { opacity: 0.1, duration: beat, ease: "none" }, 0)
-        .to(leak, { opacity: 0.16, duration: beat, ease: "none" }, beat)
-        .to(leak, { opacity: 0.22, duration: beat, ease: "none" }, beat * 2)
-        .to(leak, { opacity: 0.32, duration: beat, ease: "none" }, beat * 3)
-        .to(leak, { opacity: 0.28, duration: beat, ease: "none" }, beat * 4)
-        .to(leak, { opacity: 0.12, duration: beat, ease: "none" }, beat * 5)
-        .to(leak, { opacity: 0.08, duration: beat, ease: "none" }, beat * 6);
-    }
-
-    const makeST = tl.scrollTrigger;
-    (window as Window & { __makeST?: typeof makeST }).__makeST = makeST;
-
-    let last = 0;
-    gsap.ticker.add(() => {
-      const now = gsap.ticker.time;
-      const dt = Math.min(0.05, now - last || 0.016);
-      last = now;
-      if (film.ready) {
-        poster?.style.setProperty("opacity", "0");
-        film.draw();
+    if (chapter === "lineup") {
+      if (lineupBusy) return;
+      if (dir === 1) {
+        if (lineupIndex < items.length - 1) {
+          pulse();
+          goProduct(lineupIndex + 1);
+        } else {
+          pulse();
+          goRest(story);
+        }
+      } else if (lineupIndex > 0) {
+        pulse();
+        goProduct(lineupIndex - 1);
+      } else {
+        pulse();
+        goFilmEnded();
       }
+      return;
+    }
+  }
+
+  function pulse() {
+    cooldown = true;
+    window.setTimeout(() => {
+      cooldown = false;
+    }, 480);
+  }
+
+  let wheelAcc = 0;
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      if (chapter === "rest") {
+        if (story && e.deltaY < 0 && window.scrollY <= story.offsetTop + 4) {
+          e.preventDefault();
+          if (!cooldown) {
+            pulse();
+            goProduct(items.length - 1, true);
+          }
+        }
+        return;
+      }
+      e.preventDefault();
+      if (filmPlaying || lineupBusy || cooldown) return;
+      wheelAcc += e.deltaY;
+      if (Math.abs(wheelAcc) < 72) return;
+      const dir: 1 | -1 = wheelAcc > 0 ? 1 : -1;
+      wheelAcc = 0;
+      intent(dir);
+    },
+    { passive: false },
+  );
+
+  let touchX = 0;
+  let touchY = 0;
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      const t = e.changedTouches[0];
+      touchX = t.clientX;
+      touchY = t.clientY;
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (chapter === "rest") return;
+      if ((e.target as HTMLElement | null)?.closest("button, a, [data-mobile-nav]")) return;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchX;
+      const dy = t.clientY - touchY;
+      if (Math.abs(dy) < 56 || Math.abs(dy) < Math.abs(dx) * 1.05) return;
+      const dir: 1 | -1 = dy < 0 ? 1 : -1;
+      if (chapter === "rest") {
+        if (dir === -1 && story && window.scrollY <= story.offsetTop + 4) {
+          if (!cooldown) {
+            pulse();
+            goProduct(items.length - 1, true);
+          }
+        }
+        return;
+      }
+      intent(dir);
+    },
+    { passive: true },
+  );
+
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+    const down = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !target?.closest("button, a"));
+    const up = e.key === "ArrowUp" || e.key === "PageUp";
+    if (e.key === "Escape" && filmPlaying) {
+      e.preventDefault();
+      skipFilm();
+      return;
+    }
+    if (!down && !up) return;
+    if (chapter === "rest") {
+      if (up && story && window.scrollY <= story.offsetTop + 4) {
+        e.preventDefault();
+        if (!cooldown) {
+          pulse();
+          goProduct(items.length - 1, true);
+        }
+      }
+      return;
+    }
+    e.preventDefault();
+    intent(down ? 1 : -1);
+  });
+
+  ctrlBtn?.addEventListener("click", () => {
+    if (filmPlaying) skipFilm();
+    else if (filmEnded) replayFilm();
+  });
+
+  document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
+    a.addEventListener("click", (e) => {
+      const id = a.getAttribute("href");
+      if (!id || id === "#") return;
+      const el = document.querySelector<HTMLElement>(id);
+      if (!el) return;
+      e.preventDefault();
+      closeMenu();
+      if (id === "#top") goHero();
+      else if (id === "#smash") {
+        if (!filmEnded && filmTime <= 0) playFilm(0);
+        else goFilmEnded();
+      } else if (id === "#menu") goProduct(shownLineup ? lineupIndex : 0, shownLineup);
+      else goRest(el);
+    });
+  });
+
+  let last = 0;
+  gsap.ticker.add(() => {
+    const now = gsap.ticker.time;
+    const dt = Math.min(0.05, now - last || 0.016);
+    last = now;
+    if (film?.ready) {
+      poster?.style.setProperty("opacity", "0");
+      film.draw();
+    }
+    if (fx) {
       fx.tick(dt);
       fx.draw();
-    });
+    }
+  });
 
-    void (async () => {
+  void (async () => {
+    if (film && fx) {
       await Promise.all([film.preload(), fx.preload()]);
       film.draw();
-    })();
-  }
-
-  const showcase = document.querySelector<HTMLElement>("[data-showcase]");
-  if (showcase) {
-    const items = Array.from(showcase.querySelectorAll<HTMLElement>("[data-drop]"));
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: showcase,
-        start: "top top",
-        end: () => "+=" + window.innerHeight * (items.length * SHOWCASE_UNIT_VIEWS),
-        scrub: 1,
-      },
-    });
-    items.forEach((el, i) => {
-      const from = el.dataset.from === "left" ? -1 : 1;
-      const shadow = el.querySelector<HTMLElement>(".drop__shadow");
-      const unit = 1;
-      const t0 = i * unit;
-      gsap.set(el, {
-        x: from * Math.min(window.innerWidth * 0.85, 520),
-        y: -window.innerHeight * 0.42,
-        rotation: from * 16,
-        scaleY: 1.08,
-        opacity: 0,
-      });
-      if (shadow) gsap.set(shadow, { opacity: 0, scaleX: 0.25 });
-      tl.to(el, { opacity: 1, duration: 0.08, ease: "none" }, t0)
-        .to(el, { x: 0, y: 0, rotation: 0, duration: 0.4, ease: "power2.in" }, t0)
-        .to(el, { scaleY: 0.8, scaleX: 1.16, duration: 0.07, ease: "power1.out" }, t0 + 0.38)
-        .to(el, { scaleY: 1.08, scaleX: 0.94, y: -16, duration: 0.11, ease: "power1.out" }, t0 + 0.45)
-        .to(el, { scaleY: 1, scaleX: 1, y: 0, duration: 0.14, ease: "power2.out" }, t0 + 0.56);
-      if (shadow) {
-        tl.to(shadow, { opacity: 0.55, scaleX: 1, duration: 0.16, ease: "power2.out" }, t0 + 0.38);
-      }
-      if (i < items.length - 1) {
-        tl.to(el, { y: 90, opacity: 0, scale: 0.92, duration: 0.2, ease: "power2.in" }, t0 + 0.84);
-        if (shadow) tl.to(shadow, { opacity: 0, scaleX: 0.3, duration: 0.16 }, t0 + 0.84);
-      }
-    });
-    const showST = tl.scrollTrigger;
-    (window as Window & { __showST?: typeof showST }).__showST = showST;
-  }
-
-  document.querySelectorAll<HTMLElement>("[data-scene]").forEach((scene) => {
-    const img = scene.querySelector("[data-zoom]");
-    const copy = scene.querySelector("[data-copy]");
-    if (img) {
-      gsap.fromTo(img, { scale: 1.12 }, {
-        scale: 1, ease: "none",
-        scrollTrigger: { trigger: scene, start: "top bottom", end: "bottom top", scrub: 1 },
-      });
+    } else if (film) {
+      await film.preload();
+      film.draw();
     }
-    if (copy) {
-      gsap.fromTo(copy, { opacity: 0, y: 36 }, {
-        opacity: 1, y: 0, ease: "none",
-        scrollTrigger: { trigger: scene, start: "top 70%", end: "top 20%", scrub: 1 },
-      });
-    }
-  });
+  })();
 
-  document.querySelectorAll<HTMLElement>(".story, .visit").forEach((el) => {
-    const copy = el.querySelector("[data-copy]") ?? el;
-    gsap.fromTo(copy, { opacity: 0, y: 28 }, {
-      opacity: 1, y: 0, ease: "none",
-      scrollTrigger: { trigger: el, start: "top 75%", end: "top 35%", scrub: 1 },
-    });
-  });
+  const win = window as Window & {
+    __lenis?: Lenis;
+    __film?: typeof api;
+    __lineup?: typeof apiLineup;
+    __chapter?: () => Chapter;
+    __goChapter?: (name: Chapter, opts?: { product?: number; immediate?: boolean }) => void;
+  };
+  win.__lenis = lenis;
+  win.__film = api;
+  win.__lineup = apiLineup;
+  win.__chapter = () => chapter;
+  win.__goChapter = (name, opts) => {
+    if (name === "hero") goHero();
+    else if (name === "film") {
+      if (opts?.immediate) {
+        chapter = "film";
+        setLocked(true);
+        scrollToEl(make, true);
+        seekTime(opts.product ?? filmTime);
+      } else if (!filmEnded && filmTime <= 0) playFilm(0);
+      else goFilmEnded();
+    } else if (name === "lineup") goProduct(opts?.product ?? lineupIndex, opts?.immediate ?? false);
+    else goRest();
+  };
 
+  applyCopy(0, true);
   window.addEventListener("load", () => ScrollTrigger.refresh());
 }

@@ -64,7 +64,7 @@
               fetchpriority="high"
             />
           </div>
-          <p class="hero__scroll" data-hero-scroll>Scroll</p>
+          <p class="hero__scroll" data-hero-scroll>Swipe<span class="hero__chevron" aria-hidden="true"></span></p>
         </div>
       </section>
 
@@ -86,7 +86,7 @@
             alt=""
             fetchpriority="high"
           />
-          <canvas class="make__film" data-film width="540" height="968" role="img" aria-label="A scroll-scrubbed film of a smash burger being made: the hold, the drop, the smash, the sear, the melt, the stack, and the plated double smash."></canvas>
+          <canvas class="make__film" data-film width="540" height="968" role="img" aria-label="A film of a smash burger being made: the hold, the drop, the smash, the sear, the melt, the stack, and the plated double smash."></canvas>
           <canvas class="make__fx" data-fx width="540" height="968" aria-hidden="true"></canvas>
 
           <div class="make__grade" aria-hidden="true">
@@ -137,12 +137,19 @@
           <div class="make__progress" aria-hidden="true">
             <span class="make__progress-bar" data-progress-bar></span>
           </div>
+
+          <button type="button" class="make__ctrl" data-film-ctrl hidden>Skip</button>
+          <p class="make__hint" data-film-hint hidden>Swipe for the lineup</p>
         </div>
       </section>
 
       <section class="showcase" id="menu" data-showcase>
         <div class="showcase__pin">
           <p class="showcase__kicker">The lineup</p>
+          <div class="showcase__pager" data-pager hidden>
+            <p class="showcase__count" data-count>01 / 06</p>
+            <div class="showcase__dots" data-dots role="tablist" aria-label="Lineup items"></div>
+          </div>
 
           <article class="drop" data-drop data-from="right">
             <div class="drop__shadow" aria-hidden="true"></div>
