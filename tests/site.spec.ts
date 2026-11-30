@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("key sections render and the page does not overflow horizontally", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator(".hero__logo")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /double smash/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
   await page.locator("#visit").scrollIntoViewIfNeeded();
   await expect(page.getByRole("heading", { name: /thillai nagar/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /google maps/i })).toBeVisible();
@@ -12,10 +12,12 @@ test("key sections render and the page does not overflow horizontally", async ({
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
 });
 
-test("prefers-reduced-motion still shows the logo and visit details", async ({ page }) => {
+test("prefers-reduced-motion still shows the logo, hold, plate and visit details", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
   await expect(page.locator(".hero__logo")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /double smash/i })).toBeVisible();
   await page.locator("#milo").scrollIntoViewIfNeeded();
   await expect(page.getByText(/pure milo\. pure magic/i)).toBeVisible();
 });

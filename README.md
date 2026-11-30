@@ -8,6 +8,10 @@ Live: https://riyazzen369.github.io/patyfy-cinematic/
 
 The circular badge is cropped from the official logo master (white script **patyfy**, tagline **Taste that lingers**, fill **#F01A22**). Letterforms were not redrawn. An SVG trace was not used, because it would change the script. Copy from official posters is used without prices or offers: *Freshly made, golden-brown churros — crispy outside, soft inside, and coated with cinnamon sugar.*; *Pure Milo. Pure Magic.*; *Vitamin M*; *Milo, made better.*
 
+## Making sequence
+
+The main scroll is a seven-beat, pinned 9:16 film: hold, drop, smash, sear, melt, stack, plated Double Smash. Stills were generated (Gemini), then the bottom-right four-point sparkle watermark was removed with an OpenCV Telea/Navier–Stokes inpaint. They are **not photographs of Patyfy’s kitchen**. Clean masters live in `/workspace/patyfy/ref/burger/`.
+
 ## Photography gap
 
 Official storefront, product and poster photographs were described but had not landed on the build machine when this shipped. Food stills below are **free-licensed stock**, graded to sit in the dark cinematic grade. They are not photographs of Patyfy’s kitchen or plated orders. They should be replaced with official images when available.

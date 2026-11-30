@@ -210,7 +210,7 @@ h2 span {
 /* Hero — 9:16 first */
 .hero {
   position: relative;
-  height: 220vh;
+  height: 170vh;
 }
 .hero__stage {
   position: sticky;
@@ -443,6 +443,155 @@ h2 span {
   color: #7a756e;
 }
 
+
+/* Making sequence — one sticky 9:16 theatre, scroll-scrubbed */
+.make {
+  position: relative;
+  height: 800vh;
+  background: #000;
+}
+.make__pin {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  height: 100svh;
+  overflow: hidden;
+  background: #000;
+}
+.make__stage {
+  position: absolute;
+  inset: 0;
+}
+.make__shot {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+.make__shot:first-child { opacity: 1; }
+.make__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  transform: translate3d(0, 0, 0) scale(1.12);
+  will-change: transform;
+}
+.make__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(10, 10, 11, 0.88) 0%,
+    rgba(10, 10, 11, 0.28) 34%,
+    rgba(10, 10, 11, 0.08) 58%,
+    rgba(10, 10, 11, 0.2) 100%
+  );
+  pointer-events: none;
+}
+.make__smoke {
+  position: absolute;
+  inset: -18% -10%;
+  pointer-events: none;
+  opacity: 0.28;
+  will-change: opacity, transform;
+}
+.make__smoke-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.make__smoke-img--a { transform: translate3d(0, 0, 0) scale(1.1); }
+.make__smoke-img--b { transform: translate3d(0, 4%, 0) scale(1.15); opacity: 0.7; }
+.make__embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.make__ember {
+  position: absolute;
+  bottom: 8%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #e8c48a;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ember-rise 4.8s linear infinite;
+}
+@keyframes ember-rise {
+  0% { transform: translate3d(0, 12px, 0) scale(0.6); opacity: 0; }
+  12% { opacity: 0.75; }
+  100% { transform: translate3d(var(--drift, 12px), -78vh, 0) scale(0.2); opacity: 0; }
+}
+.make__chip {
+  position: absolute;
+  top: calc(var(--header) + 0.55rem);
+  left: 1.25rem;
+  z-index: 3;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+}
+.make__hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 0 1.25rem calc(2.6rem + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.make__copy {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  bottom: calc(2.6rem + env(safe-area-inset-bottom));
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.make__copy:first-child { opacity: 1; }
+.make__copy h2 { margin: 0.15rem 0 0.4rem; }
+.make__progress {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  bottom: calc(1.05rem + env(safe-area-inset-bottom));
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+  z-index: 4;
+  pointer-events: none;
+}
+.make__progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+.make__tick {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 4;
+}
+.make__tick--tl { top: calc(var(--header) + 0.3rem); left: 0.7rem; border-top: 1px solid rgba(255,255,255,0.35); border-left: 1px solid rgba(255,255,255,0.35); }
+.make__tick--tr { top: calc(var(--header) + 0.3rem); right: 0.7rem; border-top: 1px solid rgba(255,255,255,0.35); border-right: 1px solid rgba(255,255,255,0.35); }
+.make__tick--bl { bottom: 0.55rem; left: 0.7rem; border-bottom: 1px solid rgba(255,255,255,0.35); border-left: 1px solid rgba(255,255,255,0.35); }
+.make__tick--br { bottom: 0.55rem; right: 0.7rem; border-bottom: 1px solid rgba(255,255,255,0.35); border-right: 1px solid rgba(255,255,255,0.35); }
+
 /* Tablet */
 @media (min-width: 768px) {
   :root { --header: 4.4rem; }
@@ -450,7 +599,11 @@ h2 span {
   .scene__copy,
   .type-scene__pin,
   .story,
-  .visit { padding-inline: 2.4rem; }
+  .visit,
+  .make__hud { padding-inline: 2.4rem; }
+  .make__chip { left: 2.4rem; }
+  .make__copy { left: 2.4rem; right: 2.4rem; }
+  .make__progress { left: 2.4rem; right: 2.4rem; }
   h2 { font-size: clamp(3.4rem, 9vw, 7rem); }
   .lede { font-size: 1.15rem; max-width: 32ch; }
   .hero__logo-wrap { width: min(54vw, 26rem); }
@@ -498,6 +651,10 @@ h2 span {
   .type-scene__pin,
   .story,
   .visit { padding-inline: 4.5rem; }
+  .make__chip { left: 4.5rem; padding-inline: 0; }
+  .make__copy { left: 4.5rem; right: 40%; }
+  .make__progress { left: 4.5rem; right: 4.5rem; }
+  .make__copy h2 { font-size: clamp(4rem, 7vw, 7.2rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -509,6 +666,26 @@ h2 span {
   .scene__pin { position: relative; height: auto; min-height: 100dvh; }
   .scene__media { position: absolute; }
   .scene__copy { position: absolute; }
+  .make { height: auto; }
+  .make__pin { position: relative; height: auto; }
+  .make__stage { position: relative; }
+  .make__shot {
+    position: relative;
+    height: 100dvh;
+    opacity: 1 !important;
+  }
+  .make__img { transform: none !important; will-change: auto; }
+  .make__hud { position: relative; padding: 0; }
+  .make__copy {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    opacity: 1 !important;
+    transform: none !important;
+    padding: 1.4rem 1.25rem 2.4rem;
+  }
+  .make__smoke, .make__embers, .make__progress, .make__tick { display: none; }
   .scene__img,
   .hero__logo-wrap,
   [data-copy] {

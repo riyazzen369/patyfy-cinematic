@@ -75,35 +75,158 @@
         </div>
       </section>
 
-      <section class="scene" id="smash" data-scene>
-        <div class="scene__pin">
-        <div class="scene__media">
-          <picture>
-            <source
-              media="(max-width: 767px)"
-              srcset="./images/double-smash-9x16-720.webp 720w, ./images/double-smash-9x16-1200.webp 1200w"
-              sizes="100vw"
-            />
-            <img
-              class="scene__img"
-              data-zoom
-              src="./images/double-smash-4x5-1200.webp"
-              srcset="./images/double-smash-4x5-720.webp 720w, ./images/double-smash-4x5-1200.webp 1200w, ./images/double-smash-4x5-1600.webp 1600w"
-              sizes="(min-width: 1024px) 56vw, 100vw"
-              width="1200"
-              height="1500"
-              alt="A sesame-bun cheeseburger, cut to show the patty and melted cheese, on a dark plate."
-              loading="lazy"
-              decoding="async"
-            />
-          </picture>
-          <div class="scene__scrim"></div>
-        </div>
-        <div class="scene__copy" data-copy>
-          <p class="eyebrow">01 · The cut</p>
-          <h2>Double Smash <span>Burger</span></h2>
-          <p class="lede">Two patties, smashed thin, cheese in the fold. Built to linger.</p>
-        </div>
+      <section class="make" id="smash" data-make>
+        <div class="make__pin">
+          <div class="make__frame" aria-hidden="true">
+            <span class="make__tick make__tick--tl"></span>
+            <span class="make__tick make__tick--tr"></span>
+            <span class="make__tick make__tick--bl"></span>
+            <span class="make__tick make__tick--br"></span>
+          </div>
+
+          <div class="make__stage">
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/01-hold-1080.webp"
+                srcset="./images/make/01-hold-720.webp 720w, ./images/make/01-hold-1080.webp 1080w, ./images/make/01-hold-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A black-gloved hand holds a raw smash-patty ball above a smoking flat-top."
+                fetchpriority="high"
+                decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/02-drop-1080.webp"
+                srcset="./images/make/02-drop-720.webp 720w, ./images/make/02-drop-1080.webp 1080w, ./images/make/02-drop-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="The raw patty ball falling toward the hot griddle, with steam rising."
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/03-smash-1080.webp"
+                srcset="./images/make/03-smash-720.webp 720w, ./images/make/03-smash-1080.webp 1080w, ./images/make/03-smash-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A heavy steel smasher pressing the patty into the griddle as smoke lifts."
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/04-sear-1080.webp"
+                srcset="./images/make/04-sear-720.webp 720w, ./images/make/04-sear-1080.webp 1080w, ./images/make/04-sear-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A seared smash patty cooking on the flat-top."
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/05-melt-1080.webp"
+                srcset="./images/make/05-melt-720.webp 720w, ./images/make/05-melt-1080.webp 1080w, ./images/make/05-melt-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="Cheese melting over a seared patty on a dark grill."
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/06-stack-1080.webp"
+                srcset="./images/make/06-stack-720.webp 720w, ./images/make/06-stack-1080.webp 1080w, ./images/make/06-stack-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A gloved hand pressing a burger stacked with pickles and sauce."
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+            <figure class="make__shot" data-shot>
+              <img
+                class="make__img"
+                src="./images/make/07-plate-1080.webp"
+                srcset="./images/make/07-plate-720.webp 720w, ./images/make/07-plate-1080.webp 1080w, ./images/make/07-plate-1536.webp 1536w"
+                sizes="100vw"
+                width="1536"
+                height="2752"
+                alt="A double smash burger on a dark plate, soft lights behind it."
+                loading="lazy"
+                decoding="async"
+              />
+            </figure>
+          </div>
+
+          <div class="make__smoke" aria-hidden="true">
+            <img class="make__smoke-img make__smoke-img--a" src="./images/overlays/smoke-720.webp" srcset="./images/overlays/smoke-720.webp 450w, ./images/overlays/smoke.webp 900w" sizes="100vw" alt="" />
+            <img class="make__smoke-img make__smoke-img--b" src="./images/overlays/steam-720.webp" srcset="./images/overlays/steam-720.webp 450w, ./images/overlays/steam.webp 900w" sizes="100vw" alt="" />
+          </div>
+          <div class="make__embers" data-embers aria-hidden="true"></div>
+          <div class="make__scrim" aria-hidden="true"></div>
+
+          <p class="make__chip">Patyfy · The make</p>
+          <div class="make__hud">
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">01 · The hold</p>
+              <h2>The <span>Hold</span></h2>
+              <p class="lede">The ball, poised over the iron.</p>
+            </article>
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">02 · The drop</p>
+              <h2>The <span>Drop</span></h2>
+              <p class="lede">Let go. The flat-top takes it.</p>
+            </article>
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">03 · The smash</p>
+              <h2>The <span>Smash</span></h2>
+              <p class="lede">Pressed thin. The crust begins.</p>
+            </article>
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">04 · The sear</p>
+              <h2>The <span>Sear</span></h2>
+              <p class="lede">The edge catches. Smoke lifts.</p>
+            </article>
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">05 · The melt</p>
+              <h2>The <span>Melt</span></h2>
+              <p class="lede">Cheese, pulled over the sear.</p>
+            </article>
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">06 · The stack</p>
+              <h2>The <span>Stack</span></h2>
+              <p class="lede">Pickles, sauce, the close.</p>
+            </article>
+            <article class="make__copy" data-copy>
+              <p class="eyebrow">07 · The plate</p>
+              <h2>Double Smash <span>Burger</span></h2>
+              <p class="lede">Taste that lingers.</p>
+            </article>
+          </div>
+
+          <div class="make__progress" aria-hidden="true">
+            <span class="make__progress-bar" data-progress-bar></span>
+          </div>
         </div>
       </section>
 
@@ -223,7 +346,7 @@
     <footer class="site-footer">
       <img class="footer__logo" src="./images/logo-white-256.webp" width="72" height="72" alt="Patyfy" />
       <p>Patyfy · Taste that lingers</p>
-      <p class="credits">Photo credits in the README. Official product photographs will replace stock stills when available.</p>
+      <p class="credits">Making stills were generated and retouched for this site — they are not photographs from the Patyfy kitchen. Fries and churros credits are in the README.</p>
     </footer>
 
     <script type="module" src="/src/main.ts"></script>
