@@ -1,0 +1,35 @@
+# Patyfy — Taste that lingers
+
+Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. Built to feel like a scroll-driven film: Lenis smooth scroll, GSAP ScrollTrigger, transform and opacity only, sticky 9:16 scenes, `prefers-reduced-motion` respected.
+
+Live: https://riyazzen369.github.io/patyfy-cinematic/
+
+## Official brand
+
+The circular badge is cropped from the official logo master (white script **patyfy**, tagline **Taste that lingers**, fill **#F01A22**). Letterforms were not redrawn. An SVG trace was not used, because it would change the script. Copy from official posters is used without prices or offers: *Freshly made, golden-brown churros — crispy outside, soft inside, and coated with cinnamon sugar.*; *Pure Milo. Pure Magic.*; *Vitamin M*; *Milo, made better.*
+
+## Photography gap
+
+Official storefront, product and poster photographs were described but had not landed on the build machine when this shipped. Food stills below are **free-licensed stock**, graded to sit in the dark cinematic grade. They are not photographs of Patyfy’s kitchen or plated orders. They should be replaced with official images when available.
+
+- Double Smash section: photo via [Pexels 1199960](https://www.pexels.com/photo/1199960/) (Pexels License).
+- Loaded Fries section: [Unsplash photo-1573080496219](https://unsplash.com/photos/bb080dd4f877) (Unsplash License).
+- Churros section: *Churros - September 2024* by Sarah Stierch (Missvain), [Wikimedia Commons, CC0](https://commons.wikimedia.org/wiki/File:Churros_-_September_2024_-_Sarah_Stierch.jpg).
+- Nashville Chicken and Iced Milo are typographic scenes (no stock plate is presented as those dishes).
+
+## Visit
+
+Thillai Nagar / Salai Rd Ext, Trichy. 5 PM – 12 AM daily. [Google Maps](https://www.google.com/maps/search/?api=1&query=Patyfy+Thillai+Nagar+Salai+Road+Tiruchirappalli).
+
+## Develop
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run preview
+npx playwright install chromium
+npm test
+```
+
+Motion is built for phones first (reference 390×844 at 60fps). Production is a static Vite build on GitHub Pages. There is no CNAME file.

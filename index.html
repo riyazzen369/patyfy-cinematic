@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0A0A0B" />
+    <meta name="description" content="Patyfy — Taste that lingers. Smash burgers, loaded fries, churros and Iced Milo in Thillai Nagar, Trichy. Open 5 PM to 12 AM." />
+    <title>Patyfy — Taste that lingers</title>
+    <link rel="icon" type="image/png" href="./images/favicon-64.png" />
+    <link rel="apple-touch-icon" href="./images/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Outfit:wght@300;400;500&display=swap" />
+  </head>
+  <body>
+    <a class="skip" href="#top">Skip to content</a>
+
+    <header class="site-header" data-header>
+      <a class="brand" href="#top" aria-label="Patyfy, home">
+        <img
+          class="brand__mark"
+          src="./images/logo-256.webp"
+          srcset="./images/logo-256.webp 256w, ./images/logo-512.webp 512w"
+          sizes="44px"
+          width="44"
+          height="44"
+          alt=""
+        />
+        <span class="brand__word">Patyfy</span>
+      </a>
+      <nav class="nav-desktop" aria-label="Sections">
+        <a href="#smash">Smash</a>
+        <a href="#nashville">Nashville</a>
+        <a href="#fries">Fries</a>
+        <a href="#churros">Churros</a>
+        <a href="#milo">Milo</a>
+        <a href="#visit">Visit</a>
+      </nav>
+      <button class="menu-btn" type="button" data-menu-btn aria-expanded="false" aria-controls="mobile-nav">
+        <span class="menu-btn__lines" aria-hidden="true"></span>
+        <span class="visually-hidden">Menu</span>
+      </button>
+    </header>
+
+    <div class="mobile-nav" id="mobile-nav" data-mobile-nav hidden>
+      <nav aria-label="Mobile">
+        <a href="#smash">Double Smash Burger</a>
+        <a href="#nashville">Nashville Chicken</a>
+        <a href="#fries">Loaded Fries</a>
+        <a href="#churros">Churros</a>
+        <a href="#milo">Iced Milo</a>
+        <a href="#halal">Halal</a>
+        <a href="#story">Story</a>
+        <a href="#visit">Visit</a>
+      </nav>
+    </div>
+
+    <main id="top">
+      <section class="hero" data-hero>
+        <div class="hero__stage">
+          <p class="eyebrow hero__kicker" data-hero-kicker>Thillai Nagar · Trichy</p>
+          <div class="hero__logo-wrap" data-hero-logo>
+            <img
+              class="hero__logo"
+              src="./images/logo-512.webp"
+              srcset="./images/logo-256.webp 256w, ./images/logo-512.webp 512w, ./images/logo-832.webp 832w"
+              sizes="(max-width: 767px) 68vw, 420px"
+              width="832"
+              height="832"
+              alt="Patyfy. Taste that lingers."
+              fetchpriority="high"
+            />
+          </div>
+          <p class="hero__scroll" data-hero-scroll>Scroll</p>
+        </div>
+      </section>
+
+      <section class="scene" id="smash" data-scene>
+        <div class="scene__pin">
+        <div class="scene__media">
+          <picture>
+            <source
+              media="(max-width: 767px)"
+              srcset="./images/double-smash-9x16-720.webp 720w, ./images/double-smash-9x16-1200.webp 1200w"
+              sizes="100vw"
+            />
+            <img
+              class="scene__img"
+              data-zoom
+              src="./images/double-smash-4x5-1200.webp"
+              srcset="./images/double-smash-4x5-720.webp 720w, ./images/double-smash-4x5-1200.webp 1200w, ./images/double-smash-4x5-1600.webp 1600w"
+              sizes="(min-width: 1024px) 56vw, 100vw"
+              width="1200"
+              height="1500"
+              alt="A sesame-bun cheeseburger, cut to show the patty and melted cheese, on a dark plate."
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="scene__scrim"></div>
+        </div>
+        <div class="scene__copy" data-copy>
+          <p class="eyebrow">01 · The cut</p>
+          <h2>Double Smash <span>Burger</span></h2>
+          <p class="lede">Two patties, smashed thin, cheese in the fold. Built to linger.</p>
+        </div>
+        </div>
+      </section>
+
+      <section class="type-scene type-scene--heat" id="nashville" data-type-scene>
+        <div class="type-scene__pin">
+          <div class="type-scene__inner" data-copy>
+            <p class="eyebrow">02 · The heat</p>
+            <h2>Nashville <span>Chicken Burger</span></h2>
+            <p class="lede">Crisp heat, a soft bun, a finish that stays with you.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="scene" id="fries" data-scene>
+        <div class="scene__pin">
+        <div class="scene__media">
+          <picture>
+            <source
+              media="(max-width: 767px)"
+              srcset="./images/fries-9x16-720.webp 720w, ./images/fries-9x16-1200.webp 1200w"
+              sizes="100vw"
+            />
+            <img
+              class="scene__img"
+              data-zoom
+              src="./images/fries-4x5-1200.webp"
+              srcset="./images/fries-4x5-720.webp 720w, ./images/fries-4x5-1200.webp 1200w, ./images/fries-4x5-1600.webp 1600w"
+              sizes="(min-width: 1024px) 56vw, 100vw"
+              width="1200"
+              height="1500"
+              alt="A dark basket of golden fries finished with grated cheese and herbs."
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="scene__scrim"></div>
+        </div>
+        <div class="scene__copy" data-copy>
+          <p class="eyebrow">03 · The melt</p>
+          <h2>Loaded <span>Fries</span></h2>
+          <p class="lede">Golden, melted, meant for the table.</p>
+        </div>
+        </div>
+      </section>
+
+      <section class="scene" id="churros" data-scene>
+        <div class="scene__pin">
+        <div class="scene__media">
+          <picture>
+            <source
+              media="(max-width: 767px)"
+              srcset="./images/churros-9x16-720.webp 720w, ./images/churros-9x16-1200.webp 1200w"
+              sizes="100vw"
+            />
+            <img
+              class="scene__img"
+              data-zoom
+              src="./images/churros-4x5-1200.webp"
+              srcset="./images/churros-4x5-720.webp 720w, ./images/churros-4x5-1200.webp 1200w, ./images/churros-4x5-1600.webp 1600w"
+              sizes="(min-width: 1024px) 56vw, 100vw"
+              width="1200"
+              height="1500"
+              alt="Cinnamon-sugar churros wrapped in paper, finished with caramel and cream."
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div class="scene__scrim"></div>
+        </div>
+        <div class="scene__copy" data-copy>
+          <p class="eyebrow">04 · Churros Time</p>
+          <h2>Churros</h2>
+          <p class="lede">Freshly made, golden-brown churros — crispy outside, soft inside, and coated with cinnamon sugar.</p>
+        </div>
+        </div>
+      </section>
+
+      <section class="type-scene type-scene--milo" id="milo" data-type-scene>
+        <div class="type-scene__pin">
+          <div class="type-scene__inner" data-copy>
+            <p class="eyebrow">05 · Vitamin M</p>
+            <p class="script-line">Pure Milo. Pure Magic.</p>
+            <h2>Iced <span>Milo</span></h2>
+            <p class="lede">Milo, made better.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="halal" id="halal" data-halal>
+        <div class="halal__badge" data-copy>
+          <p class="eyebrow">Prepared with care</p>
+          <p class="halal__word">Halal</p>
+        </div>
+      </section>
+
+      <section class="story" id="story">
+        <div class="story__inner" data-copy>
+          <p class="eyebrow">06 · The story</p>
+          <h2>Taste that <span>lingers</span></h2>
+          <p>Patyfy is a smash-burger kitchen in Thillai Nagar, Trichy. Evenings only — the flat-top runs from five till midnight.</p>
+          <p>Double smash, Nashville chicken, loaded fries, churros, and Iced Milo. Food made to be remembered on the way home.</p>
+        </div>
+      </section>
+
+      <section class="visit" id="visit">
+        <div class="visit__inner" data-copy>
+          <p class="eyebrow">07 · Visit</p>
+          <h2>Thillai Nagar</h2>
+          <p class="visit__place">Salai Rd Ext, Trichy</p>
+          <p class="visit__hours">5 PM – 12 AM, every day</p>
+          <a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=Patyfy+Thillai+Nagar+Salai+Road+Tiruchirappalli" rel="noopener noreferrer" target="_blank">Open in Google Maps</a>
+          <a class="visit__ig" href="https://www.instagram.com/patyfy_/" rel="noopener noreferrer" target="_blank">@patyfy_</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <img class="footer__logo" src="./images/logo-white-256.webp" width="72" height="72" alt="Patyfy" />
+      <p>Patyfy · Taste that lingers</p>
+      <p class="credits">Photo credits in the README. Official product photographs will replace stock stills when available.</p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
