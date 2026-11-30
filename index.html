@@ -64,7 +64,20 @@
               fetchpriority="high"
             />
           </div>
-          <p class="hero__scroll" data-hero-scroll>Swipe<span class="hero__chevron" aria-hidden="true"></span></p>
+          <p class="hero__scroll" data-hero-scroll>
+            <span class="hero__instruction" data-hero-instruction>Swipe twice to cook</span>
+            <span class="hero__cue" aria-hidden="true">
+              <span class="hero__dot is-on" data-hero-dot></span>
+              <span class="hero__dot" data-hero-dot></span>
+            </span>
+          </p>
+        </div>
+        <div class="hero__mood" data-hero-mood aria-hidden="true">
+          <div class="hero__glow hero__glow--back"></div>
+          <div class="hero__glow hero__glow--rim"></div>
+          <div class="hero__haze"></div>
+          <canvas class="hero__fx" data-hero-fx width="540" height="968"></canvas>
+          <div class="hero__embers" data-hero-embers></div>
         </div>
       </section>
 
@@ -138,6 +151,7 @@
             <span class="make__progress-bar" data-progress-bar></span>
           </div>
 
+          <div class="make__sweep" data-sweep aria-hidden="true"></div>
           <button type="button" class="make__ctrl" data-film-ctrl hidden>Skip</button>
           <p class="make__hint" data-film-hint hidden>Swipe for the lineup</p>
         </div>
@@ -147,7 +161,7 @@
         <div class="showcase__pin">
           <p class="showcase__kicker">The lineup</p>
           <div class="showcase__pager" data-pager hidden>
-            <p class="showcase__count" data-count>01 / 06</p>
+            <p class="showcase__count" data-count>01 / 07</p>
             <div class="showcase__dots" data-dots role="tablist" aria-label="Lineup items"></div>
           </div>
 
@@ -174,14 +188,14 @@
               class="drop__img"
               src="./images/products/fries-720.webp"
               srcset="./images/products/fries-720.webp 720w, ./images/products/fries-1080.webp 1080w"
-              sizes="(max-width: 767px) 70vw, 380px"
+              sizes="(max-width: 767px) 78vw, 420px"
               width="720"
-              height="900"
-              alt="A cone of cheese-and-herb fries, isolated. Stock photograph, not an official Patyfy plate."
+              height="1096"
+              alt="Chicken loaded cheese fries in a kraft boat. Official Patyfy menu still, watermark removed."
             />
             <div class="drop__copy">
-              <p class="eyebrow">02 · The melt</p>
-              <h2>Loaded <span>Fries</span></h2>
+              <p class="eyebrow">02 · The load</p>
+              <h2>Chicken Loaded <span>Cheese Fries</span></h2>
             </div>
           </article>
 
@@ -194,35 +208,58 @@
             </div>
           </article>
 
-          <article class="drop" data-drop data-from="left">
+          <article class="drop drop--poster" data-drop data-from="left">
+            <div class="drop__shadow" aria-hidden="true"></div>
+            <figure class="drop__frame">
+              <img
+                class="drop__poster"
+                src="./images/products/churros-720.webp"
+                srcset="./images/products/churros-720.webp 720w, ./images/products/churros-1080.webp 1080w"
+                sizes="(max-width: 767px) 78vw, 400px"
+                width="720"
+                height="857"
+                alt="Official Patyfy Churros Time poster: golden churros with chocolate sauce. Official menu artwork."
+              />
+            </figure>
+          </article>
+
+          <article class="drop" data-drop data-from="right">
             <div class="drop__shadow" aria-hidden="true"></div>
             <img
-              class="drop__img drop__img--tall"
-              src="./images/products/churros-720.webp"
-              srcset="./images/products/churros-720.webp 720w, ./images/products/churros-1080.webp 1080w"
+              class="drop__img drop__img--cup"
+              src="./images/products/milo-720.webp"
+              srcset="./images/products/milo-720.webp 720w, ./images/products/milo-1080.webp 1080w"
               sizes="(max-width: 767px) 62vw, 340px"
               width="720"
-              height="988"
-              alt="Cinnamon-sugar churros in paper, isolated. A stock photograph, not an official Patyfy plate."
+              height="917"
+              alt="A kraft cup of Milo with a powder splash, Patyfy script on the sleeve. Official menu still, mute-icon leftover removed."
             />
             <div class="drop__copy">
-              <p class="eyebrow">04 · Churros Time</p>
-              <h2>Churros</h2>
-              <p class="lede">Freshly made, golden-brown — crispy outside, soft inside, coated with cinnamon sugar.</p>
+              <p class="eyebrow">05 · Pure Magic</p>
+              <p class="script-line">Pure Milo. Pure Magic.</p>
+              <h2>Milo</h2>
             </div>
           </article>
 
-          <article class="drop drop--type drop--milo" data-drop data-from="right">
+          <article class="drop" data-drop data-from="left">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <div class="drop__card">
-              <p class="eyebrow">05 · Vitamin M</p>
-              <p class="script-line">Pure Milo. Pure Magic.</p>
+            <img
+              class="drop__img drop__img--cup"
+              src="./images/products/iced-milo-720.webp"
+              srcset="./images/products/iced-milo-720.webp 720w, ./images/products/iced-milo-1080.webp 1080w"
+              sizes="(max-width: 767px) 62vw, 340px"
+              width="720"
+              height="867"
+              alt="Iced Milo in a dome cup with a red Patyfy sticker. Official menu still, watermark removed."
+            />
+            <div class="drop__copy">
+              <p class="eyebrow">06 · Vitamin M</p>
               <h2>Iced <span>Milo</span></h2>
               <p class="lede">Milo, made better.</p>
             </div>
           </article>
 
-          <article class="drop drop--type drop--halal" data-drop data-from="left">
+          <article class="drop drop--type drop--halal" data-drop data-from="right">
             <div class="drop__shadow" aria-hidden="true"></div>
             <div class="drop__card drop__card--badge">
               <p class="eyebrow">Prepared with care</p>
@@ -256,7 +293,7 @@
     <footer class="site-footer">
       <img class="footer__logo" src="./images/logo-white-256.webp" width="72" height="72" alt="Patyfy" />
       <p>Patyfy · Taste that lingers</p>
-      <p class="credits">The making film was generated and retouched for this site — not shot in the Patyfy kitchen. Loaded fries and churros in the lineup are cut-out stock; Nashville, Iced Milo and Halal are typographic. Credits in the README.</p>
+      <p class="credits">The making film was generated and retouched for this site — not shot in the Patyfy kitchen. Chicken loaded fries, churros, Milo and Iced Milo in the lineup are official Patyfy menu stills (watermarks removed). Nashville and Halal are typographic.</p>
     </footer>
 
     <script type="module" src="/src/main.ts"></script>

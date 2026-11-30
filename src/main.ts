@@ -192,13 +192,21 @@ class SmokeFX {
     this.prevFrame = frame;
   }
 
+  inTransition(frame: number) {
+    for (const seg of FILM_SEGS) {
+      if (seg.ease !== "none" && frame >= seg.from && frame < seg.to) return true;
+    }
+    return false;
+  }
+
   density(frame: number) {
-    // Hold quiet; drop / smash / sear / melt heavy; stack and plate taper
+    // Slow dissolves push a heavier veil of smoke
+    if (this.inTransition(frame)) return 0.86;
     if (frame < 18) return 0.18;
-    if (frame < 44) return 0.42; // drop, steam off the iron
+    if (frame < 44) return 0.42;
     if (frame < 66) return 0.92; // smash
-    if (frame < 88) return 0.8; // sear
-    if (frame < 110) return 0.7; // melt
+    if (frame < 88) return 0.8;
+    if (frame < 110) return 0.7;
     if (frame < 132) return 0.22;
     return 0.1;
   }
@@ -275,19 +283,19 @@ class SmokeFX {
 }
 
 const FILM_SEGS: { from: number; to: number; dur: number; ease: string }[] = [
-  { from: 0, to: 14, dur: 3.0, ease: "none" },
-  { from: 14, to: 22, dur: 0.85, ease: "sine.inOut" },
-  { from: 22, to: 36, dur: 2.4, ease: "none" },
-  { from: 36, to: 44, dur: 0.85, ease: "sine.inOut" },
-  { from: 44, to: 58, dur: 2.8, ease: "none" },
-  { from: 58, to: 66, dur: 0.85, ease: "sine.inOut" },
-  { from: 66, to: 80, dur: 2.4, ease: "none" },
-  { from: 80, to: 88, dur: 0.85, ease: "sine.inOut" },
-  { from: 88, to: 102, dur: 2.4, ease: "none" },
-  { from: 102, to: 110, dur: 0.85, ease: "sine.inOut" },
-  { from: 110, to: 124, dur: 2.0, ease: "none" },
-  { from: 124, to: 132, dur: 0.85, ease: "sine.inOut" },
-  { from: 132, to: 159, dur: 3.2, ease: "none" },
+  { from: 0, to: 14, dur: 4.2, ease: "none" },
+  { from: 14, to: 22, dur: 1.2, ease: "sine.inOut" },
+  { from: 22, to: 36, dur: 3.4, ease: "none" },
+  { from: 36, to: 44, dur: 1.2, ease: "sine.inOut" },
+  { from: 44, to: 58, dur: 4.0, ease: "none" },
+  { from: 58, to: 66, dur: 1.2, ease: "sine.inOut" },
+  { from: 66, to: 80, dur: 3.4, ease: "none" },
+  { from: 80, to: 88, dur: 1.2, ease: "sine.inOut" },
+  { from: 88, to: 102, dur: 3.4, ease: "none" },
+  { from: 102, to: 110, dur: 1.2, ease: "sine.inOut" },
+  { from: 110, to: 124, dur: 2.8, ease: "none" },
+  { from: 124, to: 132, dur: 1.2, ease: "sine.inOut" },
+  { from: 132, to: 159, dur: 4.2, ease: "none" },
 ];
 const FILM_DURATION = FILM_SEGS.reduce((sum, seg) => sum + seg.dur, 0);
 
@@ -321,7 +329,68 @@ function beatIndex(frame: number) {
   return idx;
 }
 
-type Chapter = "hero" | "film" | "lineup" | "rest";
+
+class MoodFX {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  smoke: HTMLImageElement[] = [];
+  steam: HTMLImageElement[] = [];
+  time = 0;
+  active = false;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d", { alpha: true })!;
+    const desktop = window.innerWidth >= 768;
+    canvas.width = desktop ? 720 : 540;
+    canvas.height = desktop ? 1290 : 968;
+  }
+
+  async preload() {
+    const loadSeq = (dir: string, n: number) =>
+      Promise.all(
+        Array.from({ length: n }, (_, i) =>
+          loadImage(`./images/overlays/${dir}/${String(i).padStart(2, "0")}.webp`),
+        ),
+      );
+    const [smoke, steam] = await Promise.all([loadSeq("smoke-seq", 10), loadSeq("steam-seq", 10)]);
+    this.smoke = smoke;
+    this.steam = steam;
+  }
+
+  tick(dt: number) {
+    if (!this.active) return;
+    this.time += dt;
+  }
+
+  draw() {
+    const { width: w, height: h } = this.canvas;
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, w, h);
+    if (!this.active || !this.smoke.length) return;
+    const t = this.time;
+    const drawLayer = (seq: HTMLImageElement[], x: number, y: number, scale: number, alpha: number, shift: number) => {
+      const img = seq[Math.floor((t * 7 + shift) % seq.length)];
+      if (!img || alpha < 0.02) return;
+      ctx.globalAlpha = alpha;
+      const dw = w * scale;
+      const dh = (img.height / img.width) * dw;
+      ctx.drawImage(img, x - dw / 2, y - dh * 0.7, dw, dh);
+    };
+    const driftX = Math.sin(t * 0.18) * w * 0.05;
+    const rise = (t * 22) % (h * 0.3);
+    drawLayer(this.smoke, w * 0.5 + driftX, h * 0.68 - rise * 0.3, 1.7, 0.72, 0);
+    drawLayer(this.smoke, w * 0.36 - driftX * 0.5, h * 0.8 - rise * 0.2, 1.45, 0.55, 4);
+    drawLayer(this.smoke, w * 0.62 + driftX * 0.4, h * 0.74 - rise * 0.15, 1.3, 0.4, 7);
+    if (this.steam.length) {
+      drawLayer(this.steam, w * 0.54 + driftX * 0.3, h * 0.58 - rise * 0.6, 1.3, 0.55, 2);
+      drawLayer(this.steam, w * 0.42 - driftX, h * 0.68 - rise * 0.45, 1.15, 0.42, 6);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+type Chapter = "hero" | "mood" | "film" | "lineup" | "rest";
 
 if (reduced) {
   document.documentElement.classList.add("is-reduced");
@@ -356,9 +425,18 @@ function initMotion() {
   const pager = document.querySelector<HTMLElement>("[data-pager]");
   const countEl = document.querySelector<HTMLElement>("[data-count]");
   const dotsWrap = document.querySelector<HTMLElement>("[data-dots]");
+  const moodEl = document.querySelector<HTMLElement>("[data-hero-mood]");
+  const heroFxCanvas = document.querySelector<HTMLCanvasElement>("[data-hero-fx]");
+  const instructionEl = document.querySelector<HTMLElement>("[data-hero-instruction]");
+  const heroDots = Array.from(document.querySelectorAll<HTMLElement>("[data-hero-dot]"));
+  const sweep = document.querySelector<HTMLElement>("[data-sweep]");
+  const embersWrap = document.querySelector<HTMLElement>("[data-hero-embers]");
 
   let chapter: Chapter = "hero";
   let cooldown = false;
+  let moodReady = false;
+  let moodBusy = false;
+  let moodTl: gsap.core.Timeline | null = null;
   let filmPlaying = false;
   let filmEnded = false;
   let filmTime = 0;
@@ -370,6 +448,7 @@ function initMotion() {
 
   const film = filmCanvas ? new FilmScrub(filmCanvas) : null;
   const fx = fxCanvas ? new SmokeFX(fxCanvas) : null;
+  const moodFx = heroFxCanvas ? new MoodFX(heroFxCanvas) : null;
   const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
   const bar = make?.querySelector<HTMLElement>("[data-progress-bar]");
   const leak = make?.querySelector<HTMLElement>("[data-leak]");
@@ -445,6 +524,16 @@ function initMotion() {
       gsap.set(leak, { opacity: opac });
     }
     applyCopy(beatIndex(f), immediateCopy);
+    if (sweep && fx) {
+      if (fx.inTransition(f)) {
+        const seg = FILM_SEGS.find((s) => s.ease !== "none" && f >= s.from && f <= s.to);
+        const u = seg ? (f - seg.from) / (seg.to - seg.from || 1) : 0;
+        sweep.style.opacity = String(Math.sin(u * Math.PI) * 0.28);
+        sweep.style.transform = `translate3d(${(-36 + u * 80).toFixed(2)}%, 0, 0)`;
+      } else {
+        sweep.style.opacity = "0";
+      }
+    }
     api.time = filmTime;
   }
 
@@ -543,18 +632,98 @@ function initMotion() {
     setFilmChrome();
   }
 
-  // Hero load-in — logo stays put after this
-  if (hero) {
-    const logo = hero.querySelector("[data-hero-logo]");
-    const kicker = hero.querySelector("[data-hero-kicker]");
-    const scrollCue = hero.querySelector("[data-hero-scroll]");
+  // Hero load-in — logo stays put until the first swipe
+  const logo = hero?.querySelector("[data-hero-logo]");
+  const kicker = hero?.querySelector("[data-hero-kicker]");
+  const scrollCue = hero?.querySelector("[data-hero-scroll]");
+  if (hero && logo) {
     gsap.set(logo, { scale: 0.86, opacity: 0 });
     gsap.set([kicker, scrollCue], { opacity: 0, y: 12 });
+    if (moodEl) gsap.set(moodEl, { opacity: 0 });
     const intro = gsap.timeline({ defaults: { ease: "power2.out" } });
-    intro
-      .to(logo, { scale: 1, opacity: 1, duration: 1.15 }, 0.1)
-      .to(kicker, { opacity: 1, y: 0, duration: 0.6 }, 0.45)
-      .to(scrollCue, { opacity: 1, y: 0, duration: 0.55 }, 0.7);
+    intro.to(logo, { scale: 1, opacity: 1, duration: 1.15 }, 0.1);
+    if (kicker) intro.to(kicker, { opacity: 1, y: 0, duration: 0.6 }, 0.45);
+    if (scrollCue) intro.to(scrollCue, { opacity: 1, y: 0, duration: 0.55 }, 0.7);
+  }
+
+  if (embersWrap && !embersWrap.childElementCount) {
+    for (let i = 0; i < 18; i++) {
+      const e = document.createElement("span");
+      e.className = "hero__ember";
+      e.style.left = `${8 + Math.random() * 84}%`;
+      e.style.animationDelay = `${Math.random() * 4.8}s`;
+      e.style.animationDuration = `${4.6 + Math.random() * 2.4}s`;
+      embersWrap.appendChild(e);
+    }
+  }
+
+  function setHeroDots(step: 0 | 1) {
+    heroDots.forEach((d, i) => d.classList.toggle("is-on", i === step));
+  }
+
+  function resetHeroVisual() {
+    moodTl?.kill();
+    moodTl = null;
+    moodReady = false;
+    moodBusy = false;
+    if (moodFx) moodFx.active = false;
+    hero?.classList.remove("is-mood");
+    if (moodEl) gsap.set(moodEl, { opacity: 0 });
+    if (logo) gsap.set(logo, { scale: 1, opacity: 1, filter: "none" });
+    if (kicker) gsap.set(kicker, { opacity: 1, y: 0 });
+    if (instructionEl) instructionEl.textContent = "Swipe twice to cook";
+    setHeroDots(0);
+  }
+
+  function settleMoodVisual() {
+    if (moodFx) {
+      moodFx.active = true;
+      if (moodFx.time < 1) moodFx.time = 2.4;
+    }
+    if (moodEl) gsap.set(moodEl, { opacity: 1 });
+    if (logo) gsap.set(logo, { scale: 1.1, opacity: 0, filter: "none" });
+    if (kicker) gsap.set(kicker, { opacity: 0, y: -10 });
+    if (instructionEl) instructionEl.textContent = "Swipe to cook";
+    setHeroDots(1);
+    moodReady = true;
+    moodBusy = false;
+  }
+
+  function playMood(immediate = false) {
+    if (!hero) return;
+    chapter = "mood";
+    setLocked(true);
+    scrollToEl(hero, true);
+    moodTl?.kill();
+    hero.classList.add("is-mood");
+    if (immediate) {
+      settleMoodVisual();
+      return;
+    }
+    moodBusy = true;
+    moodReady = false;
+    if (moodFx) {
+      moodFx.active = true;
+      if (moodFx.time < 0.2) moodFx.time = 0.6;
+    }
+    setHeroDots(1);
+    moodTl = gsap.timeline({
+      onComplete: () => {
+        settleMoodVisual();
+      },
+    });
+    if (moodEl) moodTl.to(moodEl, { opacity: 1, duration: 2.4, ease: "power2.inOut" }, 0);
+    if (logo) {
+      moodTl.to(logo, { scale: 1.1, opacity: 0, duration: 3.1, ease: "power2.inOut" }, 0.15);
+    }
+    if (kicker) moodTl.to(kicker, { opacity: 0, y: -10, duration: 1.4, ease: "power2.in" }, 0.2);
+    if (instructionEl) {
+      moodTl.to(instructionEl, { opacity: 0, duration: 0.5, ease: "power2.in" }, 2.2);
+      moodTl.add(() => {
+        instructionEl.textContent = "Swipe to cook";
+      });
+      moodTl.to(instructionEl, { opacity: 1, duration: 0.6, ease: "power2.out" });
+    }
   }
 
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
@@ -685,7 +854,19 @@ function initMotion() {
     setLocked(true);
     if (pager) pager.hidden = true;
     setFilmChrome();
+    resetHeroVisual();
     scrollToEl(hero, true);
+  }
+
+  function goMood(immediate = false) {
+    killFilmTl();
+    filmPlaying = false;
+    api.playing = false;
+    if (pager) pager.hidden = true;
+    setFilmChrome();
+    setLocked(true);
+    scrollToEl(hero, true);
+    playMood(immediate);
   }
 
   function goFilmEnded() {
@@ -714,7 +895,18 @@ function initMotion() {
     if (chapter === "hero") {
       if (dir === 1) {
         pulse();
+        playMood(false);
+      }
+      return;
+    }
+    if (chapter === "mood") {
+      if (moodBusy || !moodReady) return;
+      if (dir === 1) {
+        pulse();
         playFilm(0);
+      } else {
+        pulse();
+        goHero();
       }
       return;
     }
@@ -725,7 +917,7 @@ function initMotion() {
         goProduct(0);
       } else {
         pulse();
-        goHero();
+        goMood(true);
       }
       return;
     }
@@ -885,16 +1077,19 @@ function initMotion() {
       fx.tick(dt);
       fx.draw();
     }
+    if (moodFx) {
+      moodFx.tick(dt);
+      moodFx.draw();
+    }
   });
 
   void (async () => {
-    if (film && fx) {
-      await Promise.all([film.preload(), fx.preload()]);
-      film.draw();
-    } else if (film) {
-      await film.preload();
-      film.draw();
-    }
+    const jobs: Promise<unknown>[] = [];
+    if (film) jobs.push(film.preload());
+    if (fx) jobs.push(fx.preload());
+    if (moodFx) jobs.push(moodFx.preload());
+    await Promise.all(jobs);
+    film?.draw();
   })();
 
   const win = window as Window & {
@@ -903,19 +1098,22 @@ function initMotion() {
     __lineup?: typeof apiLineup;
     __chapter?: () => Chapter;
     __goChapter?: (name: Chapter, opts?: { product?: number; immediate?: boolean }) => void;
+    __intro?: { play: (immediate?: boolean) => void };
   };
   win.__lenis = lenis;
   win.__film = api;
   win.__lineup = apiLineup;
+  win.__intro = { play: (immediate = false) => playMood(immediate) };
   win.__chapter = () => chapter;
   win.__goChapter = (name, opts) => {
     if (name === "hero") goHero();
+    else if (name === "mood") playMood(opts?.immediate ?? true);
     else if (name === "film") {
       if (opts?.immediate) {
         chapter = "film";
         setLocked(true);
         scrollToEl(make, true);
-        seekTime(opts.product ?? filmTime);
+        seekTime(typeof opts.product === "number" ? opts.product : filmTime);
       } else if (!filmEnded && filmTime <= 0) playFilm(0);
       else goFilmEnded();
     } else if (name === "lineup") goProduct(opts?.product ?? lineupIndex, opts?.immediate ?? false);

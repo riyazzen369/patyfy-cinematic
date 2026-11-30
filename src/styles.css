@@ -244,30 +244,98 @@ h2 span {
 .hero__scroll {
   position: absolute;
   bottom: calc(1.4rem + env(safe-area-inset-bottom));
+  z-index: 4;
   margin: 0;
   font-family: var(--font-display);
-  letter-spacing: 0.28em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--muted);
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 0.7rem;
+  pointer-events: none;
+}
+.hero__instruction {
+  letter-spacing: 0.2em;
+}
+.hero__cue {
+  display: flex;
   gap: 0.45rem;
+  align-items: center;
 }
-.hero__chevron {
-  width: 8px;
-  height: 8px;
-  border-right: 1px solid currentColor;
-  border-bottom: 1px solid currentColor;
-  transform: rotate(45deg);
-  animation: chevron-nudge 1.8s ease-in-out infinite;
+.hero__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.28);
+  transition: background 0.4s ease, transform 0.4s ease;
 }
-@keyframes chevron-nudge {
-  0%, 100% { opacity: 0.4; transform: rotate(45deg) translate3d(-2px, -2px, 0); }
-  50% { opacity: 1; transform: rotate(45deg) translate3d(2px, 2px, 0); }
+.hero__dot.is-on {
+  background: var(--red);
+  transform: scale(1.25);
+  animation: dot-pulse 1.8s ease-in-out infinite;
 }
-html.is-reduced .hero__chevron { animation: none; }
+@keyframes dot-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+html.is-reduced .hero__dot.is-on { animation: none; }
+
+.hero__mood {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.hero__stage { z-index: 2; }
+.hero.is-mood .hero__stage {
+  background: transparent;
+}
+.hero__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero__glow--back {
+  background:
+    radial-gradient(ellipse at 50% 78%, rgba(232, 140, 48, 0.42), transparent 54%),
+    radial-gradient(ellipse at 50% 100%, rgba(240, 26, 34, 0.28), transparent 50%);
+}
+.hero__glow--rim {
+  background:
+    radial-gradient(ellipse at 16% 40%, rgba(255, 196, 120, 0.36), transparent 38%),
+    radial-gradient(ellipse at 84% 36%, rgba(255, 170, 80, 0.26), transparent 36%);
+}
+.hero__haze {
+  position: absolute;
+  inset: -10%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(20, 10, 6, 0.15), rgba(6, 4, 4, 0.55) 70%);
+  pointer-events: none;
+}
+.hero__fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.hero__embers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hero__ember {
+  position: absolute;
+  bottom: 8%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e8c48a;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ember-rise 5.4s linear infinite;
+}
 
 /* Sticky cinematic scenes — one sticky viewport, section is taller for scrub */
 .scene {
@@ -841,6 +909,36 @@ html.is-locked body {
 }
 .showcase__dot:focus-visible { outline: 1px solid var(--white); outline-offset: 3px; }
 
+
+.drop__img--cup { width: min(62vw, 18rem); }
+.drop__frame {
+  margin: 0;
+  width: min(82vw, 22rem);
+  padding: 0.4rem;
+  background: #140406;
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 1.6rem 2.4rem rgba(0,0,0,0.55);
+  transform-origin: 50% 100%;
+}
+.drop__poster {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.drop--poster { justify-content: center; }
+.drop--poster .drop__shadow { bottom: 8%; }
+
+.make__sweep {
+  position: absolute;
+  inset: -10% -40%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 214, 160, 0.16) 48%, transparent 62%);
+  will-change: transform, opacity;
+  transform: translate3d(-30%, 0, 0);
+}
+
 /* Tablet */
 @media (min-width: 768px) {
   :root { --header: 4.4rem; }
@@ -908,6 +1006,8 @@ html.is-locked body {
   .showcase__pin { padding-inline: 4.5rem; }
   .drop__img { width: min(32vw, 24rem); }
   .drop__img--tall { width: min(24vw, 18rem); }
+  .drop__img--cup { width: min(22vw, 16rem); }
+  .drop__frame { width: min(28vw, 22rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -923,7 +1023,8 @@ html.is-locked body {
   .make__pin { position: relative; height: auto; min-height: 100dvh; }
   .make__fx, .make__grain, .make__leak, .make__progress, .make__tick,
   .make__ctrl, .make__hint { display: none; }
-  .hero__scroll { display: none; }
+  .hero__mood, .hero__fx, .hero__embers, .make__sweep { display: none; }
+  .hero__dot { animation: none; }
   .make__film { position: relative; }
   .make__copy {
     position: relative;
