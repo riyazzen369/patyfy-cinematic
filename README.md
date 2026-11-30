@@ -10,6 +10,12 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
+The main scroll is a continuous 9:16 film, not a slideshow: 160 WebP frames (optical-flow morphs + Ken Burns push + mid-transition rack-focus) scrubbed on a `<canvas>` like an Apple product page. Mobile set (540×968) is **3.09 MB**. Lenis lerp 0.08 and GSAP `scrub: 1` give inertia. Grill, smash and melt pull heavy smoke/steam sprite layers; each smash fires a puff burst and sizzle sparks, synced to the scroll. Type reveals with a mask and blur-in on each beat.
+
+After the film, a lineup showcase bounce-drops each item in from left or right (squash-and-stretch, landing shadow).
+
+## Making sequence (stills)
+
 The main scroll is a seven-beat, pinned 9:16 film: hold, drop, smash, sear, melt, stack, plated Double Smash. Stills were generated (Gemini), then the bottom-right four-point sparkle watermark was removed with an OpenCV Telea/Navier–Stokes inpaint. They are **not photographs of Patyfy’s kitchen**. Clean masters live in `/workspace/patyfy/ref/burger/`.
 
 ## Photography gap

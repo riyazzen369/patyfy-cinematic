@@ -17,7 +17,7 @@ test("prefers-reduced-motion still shows the logo, hold, plate and visit details
   await page.goto("./");
   await expect(page.locator(".hero__logo")).toBeVisible();
   await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /double smash/i })).toBeVisible();
-  await page.locator("#milo").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+  await page.locator("#visit").scrollIntoViewIfNeeded();
   await expect(page.getByText(/pure milo\. pure magic/i)).toBeVisible();
 });
