@@ -38,6 +38,7 @@ body {
 
 body {
   overflow-x: hidden;
+  overscroll-behavior-y: none;
 }
 
 img {
@@ -207,15 +208,16 @@ h2 span {
   text-transform: uppercase;
 }
 
-/* Hero — 9:16 first */
+/* Hero — two sticky intro beats (logo, then smoky mood) */
 .hero {
   position: relative;
-  height: 100dvh;
-  height: 100svh;
+  height: 240vh;
 }
 .hero__stage {
-  position: relative;
-  height: 100%;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -232,6 +234,8 @@ h2 span {
   text-align: center;
 }
 .hero__logo-wrap {
+  position: relative;
+  z-index: 3;
   width: min(72vw, 22rem);
   aspect-ratio: 1;
   will-change: transform, opacity;
@@ -541,16 +545,17 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 }
 
 
-/* Making sequence — one 9:16 theatre, plays on a single swipe */
+/* Making sequence — sticky 9:16 theatre, scroll-scrubbed coverage */
 .make {
   position: relative;
-  height: 100dvh;
-  height: 100svh;
+  height: calc(100vh * 15);
   background: #000;
 }
 .make__pin {
-  position: relative;
-  height: 100%;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  height: 100svh;
   overflow: hidden;
   background: #000;
 }
@@ -566,26 +571,17 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   pointer-events: none;
   will-change: transform, opacity;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
 }
-.make__shot.is-on {
-  opacity: 1;
-  pointer-events: auto;
-}
+.make__shot:first-child { opacity: 1; }
 .make__img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 42%;
-  transform: scale(1.04);
+  transform: translate3d(0, 0, 0) scale(1.12);
   transform-origin: 50% 42%;
   will-change: transform;
-}
-.make__shot.is-live .make__img {
-  animation: ken-burns 26s ease-in-out alternate infinite;
-}
-@keyframes ken-burns {
-  from { transform: scale(1.04) translate3d(0, 1.1%, 0); }
-  to { transform: scale(1.14) translate3d(-1.6%, -2.2%, 0); }
 }
 .make__scrim {
   position: absolute;
@@ -668,6 +664,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   opacity: 0;
   will-change: opacity, transform;
 }
+.make__copy:first-child { opacity: 1; }
 .make__copy h2 { margin: 0.15rem 0 0.4rem; }
 .make__progress {
   position: absolute;
@@ -779,19 +776,20 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 .make__hud { z-index: 5; }
 .make__chip, .make__progress, .make__count, .make__tick, .make__frame { z-index: 6; }
 .make__copy {
-  filter: blur(10px);
+  filter: none;
 }
 
-/* Product showcase — one product per swipe, slow physics bounce */
+/* Product showcase — sticky pin, bounce-drop driven by scroll index */
 .showcase {
   position: relative;
-  height: 100dvh;
-  height: 100svh;
+  height: calc(100vh * 7.9);
   background: #0a0a0b;
 }
 .showcase__pin {
-  position: relative;
-  height: 100%;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  height: 100svh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1102,7 +1100,9 @@ html.is-locked .showcase:not(.is-active) {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .hero { height: 100dvh; }
+  .hero { height: auto; min-height: 100dvh; }
+  .hero__stage { position: relative; height: 100dvh; height: 100svh; }
+  .make__shot--bridge { display: none; }
   .type-scene { height: auto; min-height: 100dvh; }
   .type-scene__pin { position: relative; height: auto; min-height: 100dvh; }
   .scene { height: auto; min-height: 100dvh; }

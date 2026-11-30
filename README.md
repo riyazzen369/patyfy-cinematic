@@ -1,6 +1,8 @@
 # Patyfy — Taste that lingers
 
-Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. The official logo is slide 1, with a “Swipe to cook” cue. A second swipe opens a smoky, backlit mood. From there each swipe drops in the next photoreal making still — Hold, Drop, Smash, Sear, Melt, Stack, Plate — presented like a movie, not an autoplaying video. After the plate, each product is its own swipe, dropped in with a slow physics bounce. `prefers-reduced-motion` is respected.
+Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. Native smooth scroll (Lenis + GSAP ScrollTrigger) pins 100dvh scenes and scrubs them as the finger moves — and stops when the finger stops. There is no autoplay and no paged slideshow.
+
+The first two scroll scenes are the official logo with a “Slide down to cook” cue, then a smoky, backlit intro. The make that follows is a continuous, overlapping drop and crossfade through photoreal stills, with Ken Burns, parallax smoke and ember veils tied to scroll.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 
@@ -10,9 +12,9 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-The make is a swipe-driven deck of photoreal stills, not a canvas film. Slide 1 is the logo; slide 2 is the smoky intro. Slides 3–9 use the clean 1536×2752 masters (Hold, Drop, Smash, Sear, Melt, Stack, Plate). Each still drops in from above with a slow cinematic ease and a slight settle, then holds a slow Ken Burns drift. A smoke veil and light sweep play between slides; Smash and Sear fire smoke bursts and sizzle sparks. A step title, 01 / 07 counter and progress bar sit on the frame. Swipe back works. Nothing advances without a swipe or tap.
+Fourteen coverage stills sit in one sticky theatre. The seven master beats — Hold, Drop, Smash, Sear, Melt, Stack, Plate — are joined by seven in-between framings cropped from those masters (a hold macro, the ball in fall, a smoke-wreathed press, a sear-crust close-up, a cheese-drip macro, the bun crown descending, a tighter plate). Each incoming still drops or slides down into the next with a long overlapping crossfade. Scroll is smoothed with Lenis (lerp 0.07) and ScrollTrigger scrub 1.2, so motion is continuous with the finger. `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
 
-Then the lineup is snap-paged: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Each swipe advances exactly one product, which drops in alternately from left or right with a ~1.9 s damped spring (three diminishing bounces, subtle squash, a shadow that tightens on landing). The previous item exits gently. Swipe back works. A counter and dots sit at the bottom.
+The lineup is also scroll-driven: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Crossing an item on the pin plays the bounce-drop (~1.9 s damped spring). If the scroll skips more than one item, the next settles immediately. There is no Halal item.
 
 The making stills were generated (Gemini), then watermarks were removed with an OpenCV Telea/Navier–Stokes inpaint. They are **not photographs of Patyfy’s kitchen**. Clean masters live in `/workspace/patyfy/ref/burger/`.
 

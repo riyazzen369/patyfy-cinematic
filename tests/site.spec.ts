@@ -3,16 +3,13 @@ import { test, expect } from "@playwright/test";
 test("key sections render and the page does not overflow horizontally", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator(".hero__logo")).toBeVisible();
+  await expect(page.getByText(/slide down to cook/i)).toBeVisible();
   await page.evaluate(() => {
-    const go = (window as unknown as { __goChapter?: (n: string, o?: { immediate?: boolean; product?: number }) => void }).__goChapter;
-    if (go) go("make", { product: 0, immediate: true });
+    const seek = (window as unknown as { __seekMake?: (p: number) => void }).__seekMake;
+    if (seek) seek(0);
+    else document.querySelector<HTMLElement>("#smash")?.scrollIntoView();
   });
   await expect(page.getByRole("heading", { name: /the hold/i })).toBeVisible();
-  await page.evaluate(() => {
-    const go = (window as unknown as { __goChapter?: (n: string) => void }).__goChapter;
-    if (go) go("rest");
-    else document.querySelector<HTMLElement>("#visit")?.scrollIntoView();
-  });
   await page.locator("#visit").evaluate((el) => el.scrollIntoView());
   await expect(page.getByRole("heading", { name: /thillai nagar/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /google maps/i })).toBeVisible();

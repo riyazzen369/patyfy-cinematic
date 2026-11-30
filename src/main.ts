@@ -51,180 +51,20 @@ function sizeCanvas(canvas: HTMLCanvasElement, cssW: number, cssH: number) {
   return dpr;
 }
 
-const STILLS = ["hold", "drop", "smash", "sear", "melt", "stack", "plate"] as const;
-type StillId = (typeof STILLS)[number];
-const STILL_DENSITY: Record<StillId, number> = {
-  hold: 0.22,
-  drop: 0.45,
-  smash: 0.92,
-  sear: 0.8,
-  melt: 0.7,
-  stack: 0.28,
-  plate: 0.12,
-};
-
-type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number };
-type Burst = { x: number; y: number; age: number; max: number; scale: number };
-
-class SmokeFX {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  smoke: HTMLImageElement[] = [];
-  steam: HTMLImageElement[] = [];
-  burst: HTMLImageElement[] = [];
-  sparks: Spark[] = [];
-  bursts: Burst[] = [];
-  slide: StillId = "hold";
-  time = 0;
-  sizzleAcc = 0;
-  cssW = 540;
-  cssH = 968;
-  dpr = 1;
-
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext("2d", { alpha: true })!;
-    const desktop = window.innerWidth >= 768;
-    this.cssW = desktop ? 720 : 540;
-    this.cssH = desktop ? 1290 : 968;
-    this.dpr = sizeCanvas(canvas, this.cssW, this.cssH);
+function seedEmbers(root: HTMLElement, className = "make__ember") {
+  const count = window.innerWidth < 768 ? 12 : 18;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("span");
+    el.className = className;
+    el.style.left = `${8 + Math.random() * 84}%`;
+    el.style.setProperty("--drift", `${(Math.random() * 40 - 20).toFixed(1)}px`);
+    el.style.animationDelay = `${(Math.random() * 4.6).toFixed(2)}s`;
+    el.style.animationDuration = `${4.2 + Math.random() * 2.4}s`;
+    el.style.width = el.style.height = `${2 + Math.round(Math.random() * 2)}px`;
+    frag.appendChild(el);
   }
-
-  async preload() {
-    const loadSeq = (dir: string, n: number) =>
-      Promise.all(
-        Array.from({ length: n }, (_, i) =>
-          loadImage(`./images/overlays/${dir}/${String(i).padStart(2, "0")}.webp`),
-        ),
-      );
-    const [smoke, steam, burst] = await Promise.all([
-      loadSeq("smoke-seq", 10),
-      loadSeq("steam-seq", 10),
-      loadSeq("burst-seq", 8),
-    ]);
-    this.smoke = smoke;
-    this.steam = steam;
-    this.burst = burst;
-  }
-
-  emitBurst() {
-    const w = this.cssW, h = this.cssH;
-    this.bursts.push({
-      x: w * (0.42 + Math.random() * 0.16),
-      y: h * (0.58 + Math.random() * 0.1),
-      age: 0,
-      max: 0.7 + Math.random() * 0.25,
-      scale: 0.85 + Math.random() * 0.35,
-    });
-    this.emitSparks(18);
-  }
-
-  emitSparks(n: number) {
-    const w = this.cssW, h = this.cssH;
-    const count = window.innerWidth < 768 ? Math.min(n, 14) : n;
-    for (let i = 0; i < count; i++) {
-      this.sparks.push({
-        x: w * (0.38 + Math.random() * 0.24),
-        y: h * (0.62 + Math.random() * 0.08),
-        vx: (Math.random() - 0.5) * 90,
-        vy: -80 - Math.random() * 160,
-        life: 0,
-        max: 0.45 + Math.random() * 0.4,
-        r: 1.2 + Math.random() * 2.2,
-      });
-    }
-  }
-
-  setSlide(id: StillId, burst = true) {
-    const changed = this.slide !== id;
-    this.slide = id;
-    if (!burst || !changed) return;
-    if (id === "smash") {
-      this.emitBurst();
-      this.emitBurst();
-    } else if (id === "sear") {
-      this.emitBurst();
-      this.emitSparks(10);
-    }
-  }
-
-  tick(dt: number) {
-    this.time += dt;
-    if (this.slide === "sear") {
-      this.sizzleAcc += dt;
-      if (this.sizzleAcc > 0.38) {
-        this.sizzleAcc = 0;
-        this.emitSparks(6);
-      }
-    } else {
-      this.sizzleAcc = 0;
-    }
-    for (const b of this.bursts) b.age += dt;
-    this.bursts = this.bursts.filter((b) => b.age < b.max);
-    for (const s of this.sparks) {
-      s.life += dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.vy += 40 * dt;
-      s.vx *= 0.99;
-    }
-    this.sparks = this.sparks.filter((s) => s.life < s.max);
-  }
-
-  draw() {
-    const w = this.cssW, h = this.cssH;
-    const ctx = this.ctx;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const dens = STILL_DENSITY[this.slide];
-    const t = this.time;
-
-    const drawLayer = (
-      seq: HTMLImageElement[],
-      x: number,
-      y: number,
-      scale: number,
-      alpha: number,
-      idxShift: number,
-    ) => {
-      if (!seq.length || alpha <= 0.01) return;
-      const img = seq[Math.floor((t * 8 + idxShift) % seq.length)];
-      if (!img) return;
-      ctx.globalAlpha = alpha;
-      const dw = w * scale;
-      const dh = (img.height / img.width) * dw;
-      ctx.drawImage(img, x - dw / 2, y - dh * 0.7, dw, dh);
-    };
-
-    const driftX = Math.sin(t * 0.23) * w * 0.04;
-    const rise = (t * 28) % (h * 0.25);
-    drawLayer(this.smoke, w * 0.5 + driftX, h * 0.62 - rise * 0.35, 1.35, dens * 0.55, 0);
-    drawLayer(this.smoke, w * 0.38 - driftX * 0.6, h * 0.7 - rise * 0.2, 1.15, dens * 0.4, 4);
-    drawLayer(this.steam, w * 0.52 + driftX * 0.4, h * 0.58 - rise * 0.7, 1.05, dens * 0.5, 2);
-    drawLayer(this.steam, w * 0.44 - driftX, h * 0.66 - rise * 0.5, 0.9, dens * 0.35, 6);
-
-    if (this.burst.length) {
-      for (const b of this.bursts) {
-        const u = b.age / b.max;
-        const idx = Math.min(this.burst.length - 1, Math.floor(u * this.burst.length));
-        const img = this.burst[idx];
-        ctx.globalAlpha = (1 - u) * 0.85;
-        const dw = w * (0.7 + u * 0.7) * b.scale;
-        const dh = (img.height / img.width) * dw;
-        ctx.drawImage(img, b.x - dw / 2, b.y - dh * 0.75 - u * h * 0.12, dw, dh);
-      }
-    }
-
-    ctx.globalAlpha = 1;
-    for (const s of this.sparks) {
-      const u = s.life / s.max;
-      ctx.fillStyle = `rgba(255, ${200 - u * 80}, ${80 + u * 40}, ${1 - u})`;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r * (1 - u * 0.4), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
+  root.appendChild(frag);
 }
 
 class MoodFX {
@@ -265,13 +105,21 @@ class MoodFX {
   }
 
   draw() {
-    const w = this.cssW, h = this.cssH;
+    const w = this.cssW,
+      h = this.cssH;
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (!this.active || !this.smoke.length) return;
     const t = this.time;
-    const drawLayer = (seq: HTMLImageElement[], x: number, y: number, scale: number, alpha: number, shift: number) => {
+    const drawLayer = (
+      seq: HTMLImageElement[],
+      x: number,
+      y: number,
+      scale: number,
+      alpha: number,
+      shift: number,
+    ) => {
       const img = seq[Math.floor((t * 7 + shift) % seq.length)];
       if (!img || alpha < 0.02) return;
       ctx.globalAlpha = alpha;
@@ -292,362 +140,213 @@ class MoodFX {
   }
 }
 
+type LineupAPI = {
+  go: (i: number, immediate?: boolean) => void;
+  index: number;
+  count: number;
+  busy: boolean;
+};
+
 type Chapter = "hero" | "mood" | "make" | "lineup" | "rest";
 
 if (reduced) {
   document.documentElement.classList.add("is-reduced");
+  const items = Array.from(document.querySelectorAll<HTMLElement>("[data-drop]"));
+  const api: LineupAPI = {
+    go: () => undefined,
+    index: 0,
+    count: items.length,
+    busy: false,
+  };
+  const win = window as Window & { __lineup?: LineupAPI; __chapter?: () => Chapter };
+  win.__lineup = api;
+  win.__chapter = () => "hero";
 } else {
   initMotion();
 }
 
 function initMotion() {
   const lenis = new Lenis({
-    lerp: 0.08,
+    lerp: 0.07,
     smoothWheel: true,
     wheelMultiplier: 0.85,
-    touchMultiplier: 1.1,
+    touchMultiplier: 1.05,
     autoRaf: false,
-    anchors: false,
+    anchors: true,
   });
-  lenis.on("scroll", ScrollTrigger.update);
-  gsap.ticker.add((time) => {
-    if (!lenis.isStopped) lenis.raf(time * 1000);
-  });
-  gsap.ticker.lagSmoothing(0);
-  lenis.stop();
 
-  document.documentElement.classList.add("is-locked");
+  lenis.on("scroll", ScrollTrigger.update);
 
   const hero = document.querySelector<HTMLElement>("[data-hero]");
+  const moodCanvas = hero?.querySelector<HTMLCanvasElement>("[data-hero-fx]");
+  let moodFx: MoodFX | null = null;
+  if (moodCanvas) {
+    moodFx = new MoodFX(moodCanvas);
+    void moodFx.preload();
+  }
+  const heroEmbers = hero?.querySelector<HTMLElement>("[data-hero-embers]");
+  if (heroEmbers) seedEmbers(heroEmbers, "hero__ember");
+
+  let lastTick = 0;
+  gsap.ticker.add((time) => {
+    lenis.raf(time * 1000);
+    const dt = lastTick ? Math.min(0.05, time - lastTick) : 0.016;
+    lastTick = time;
+    if (moodFx) {
+      moodFx.tick(dt);
+      moodFx.draw();
+    }
+  });
+  gsap.ticker.lagSmoothing(0);
+
+  let heroST: ScrollTrigger | undefined;
+  let makeST: ScrollTrigger | undefined;
+  let lineupST: ScrollTrigger | undefined;
+
+  if (hero) {
+    const logo = hero.querySelector("[data-hero-logo]");
+    const kicker = hero.querySelector("[data-hero-kicker]");
+    const scrollCue = hero.querySelector("[data-hero-scroll]");
+    const moodEl = hero.querySelector<HTMLElement>("[data-hero-mood]");
+    const syncMood = (self: ScrollTrigger) => {
+      hero.classList.toggle("is-mood", self.progress >= 0.36);
+      if (moodFx) moodFx.active = self.progress >= 0.32;
+    };
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: hero,
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 1.2,
+        onUpdate: syncMood,
+        onEnter: syncMood,
+        onEnterBack: syncMood,
+        onLeave: syncMood,
+      },
+    });
+    gsap.set(logo, { scale: 1, opacity: 1 });
+    gsap.set([kicker, scrollCue], { opacity: 1, y: 0 });
+    if (moodEl) gsap.set(moodEl, { opacity: 0 });
+    tl.to(logo, { scale: 1.04, ease: "none", duration: 0.38 }, 0)
+      .to(moodEl, { opacity: 1, ease: "none", duration: 0.42 }, 0.38)
+      .to(logo, { scale: 1.12, opacity: 0, ease: "none", duration: 0.42 }, 0.42)
+      .to(kicker, { opacity: 0, y: -14, ease: "none", duration: 0.28 }, 0.48)
+      .to(scrollCue, { opacity: 0, y: -10, ease: "none", duration: 0.28 }, 0.7)
+      .add(() => undefined, 1);
+    heroST = tl.scrollTrigger ?? undefined;
+  }
+
   const make = document.querySelector<HTMLElement>("[data-make]");
+  if (make) {
+    const shots = Array.from(make.querySelectorAll<HTMLElement>("[data-shot]"));
+    const copies = Array.from(make.querySelectorAll<HTMLElement>("[data-copy]"));
+    const imgs = shots.map((s) => s.querySelector<HTMLElement>(".make__img"));
+    const bar = make.querySelector<HTMLElement>("[data-progress-bar]");
+    const smoke = make.querySelector<HTMLElement>("[data-make-smoke], .make__smoke");
+    const embers = make.querySelector<HTMLElement>("[data-embers]");
+    if (embers) seedEmbers(embers);
+
+    shots.forEach((shot) => {
+      const img = shot.querySelector("img");
+      if (img) img.loading = "eager";
+    });
+
+    gsap.set(shots, { opacity: 0, y: 0 });
+    gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
+    gsap.set(copies, { opacity: 0, y: 22 });
+    if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
+    imgs.forEach((img, i) => {
+      if (!img) return;
+      if (i % 2 === 0) gsap.set(img, { scale: 1.14, x: 0, y: 18 });
+      else gsap.set(img, { scale: 1.06, x: 10, y: -8 });
+    });
+
+    const n = shots.length;
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: make,
+        start: "top top",
+        end: () => "+=" + window.innerHeight * n,
+        scrub: 1.2,
+      },
+    });
+
+    const beat = 1;
+    const fade = 0.52;
+
+    for (let i = 0; i < n; i++) {
+      const t0 = i * beat;
+      const img = imgs[i];
+      if (img) {
+        if (i % 2 === 0) {
+          tl.fromTo(img, { scale: 1.14, x: 0, y: 18 }, { scale: 1.02, x: 0, y: 0, ease: "none", duration: beat }, t0);
+        } else {
+          tl.fromTo(img, { scale: 1.06, x: 10, y: -8 }, { scale: 1.16, x: -8, y: 6, ease: "none", duration: beat }, t0);
+        }
+      }
+      const beatIndex = Number(shots[i].dataset.beat ?? Math.floor(i / 2));
+      if (i === 0) {
+        if (copies[0]) tl.to(copies[0], { opacity: 1, y: 0, duration: fade * 0.4, ease: "none" }, 0);
+      } else {
+        tl.set(shots[i], { zIndex: i + 1 }, t0);
+        tl.fromTo(
+          shots[i],
+          { opacity: 0, y: "-16%" },
+          { opacity: 1, y: "0%", duration: fade, ease: "none" },
+          t0,
+        );
+        tl.to(shots[i - 1], { opacity: 0, y: "8%", duration: fade, ease: "none" }, t0);
+        const prevBeat = Number(shots[i - 1].dataset.beat ?? Math.floor((i - 1) / 2));
+        if (beatIndex !== prevBeat && copies[beatIndex] && copies[prevBeat]) {
+          tl.to(copies[beatIndex], { opacity: 1, y: 0, duration: fade, ease: "none" }, t0);
+          tl.to(copies[prevBeat], { opacity: 0, y: -16, duration: fade * 0.85, ease: "none" }, t0);
+        }
+      }
+    }
+
+    if (bar) {
+      tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: n * beat }, 0);
+    }
+
+    makeST = tl.scrollTrigger ?? undefined;
+
+    if (smoke) {
+      const smokeLevels = [0.14, 0.18, 0.24, 0.28, 0.32, 0.34, 0.28, 0.24, 0.2, 0.18, 0.12, 0.1, 0.08, 0.06];
+      smokeLevels.forEach((op, i) => {
+        if (i < n) tl.to(smoke, { opacity: op, duration: beat, ease: "none" }, i * beat);
+      });
+      gsap.to(smoke, {
+        y: -48,
+        x: 16,
+        ease: "none",
+        scrollTrigger: {
+          trigger: make,
+          start: "top top",
+          end: () => "+=" + window.innerHeight * n,
+          scrub: 1.2,
+        },
+      });
+    }
+  }
+
   const showcase = document.querySelector<HTMLElement>("[data-showcase]");
-  const story = document.querySelector<HTMLElement>("#story");
-  const fxCanvas = document.querySelector<HTMLCanvasElement>("[data-fx]");
-  const moodEl = document.querySelector<HTMLElement>("[data-hero-mood]");
-  const heroFxCanvas = document.querySelector<HTMLCanvasElement>("[data-hero-fx]");
-  const instructionEl = document.querySelector<HTMLElement>("[data-hero-instruction]");
-  const embersWrap = document.querySelector<HTMLElement>("[data-hero-embers]");
-  const copies = Array.from(document.querySelectorAll<HTMLElement>(".make__copy[data-copy]"));
-  const shots = Array.from(document.querySelectorAll<HTMLElement>("[data-shot]"));
-  const progressBar = document.querySelector<HTMLElement>("[data-progress-bar]");
-  const makeCount = document.querySelector<HTMLElement>("[data-make-count]");
-  const makeHint = document.querySelector<HTMLElement>("[data-make-hint]");
-  const sweep = document.querySelector<HTMLElement>("[data-sweep]");
-  const smokeVeil = document.querySelector<HTMLElement>("[data-smoke-veil]");
-  const veil = document.querySelector<HTMLElement>("[data-veil]");
+  const items = Array.from(document.querySelectorAll<HTMLElement>("[data-drop]"));
   const pager = document.querySelector<HTMLElement>("[data-pager]");
   const countEl = document.querySelector<HTMLElement>("[data-count]");
   const dotsWrap = document.querySelector<HTMLElement>("[data-dots]");
-  const items = showcase ? Array.from(showcase.querySelectorAll<HTMLElement>("[data-drop]")) : [];
-  const stages = [hero, make, showcase].filter(Boolean) as HTMLElement[];
 
-  const fx = fxCanvas ? new SmokeFX(fxCanvas) : null;
-  const moodFx = heroFxCanvas ? new MoodFX(heroFxCanvas) : null;
-
-  let chapter: Chapter = "hero";
-  let makeIndex = 0;
-  let makeBusy = false;
-  let moodBusy = false;
-  let moodTl: gsap.core.Timeline | null = null;
   let lineupIndex = 0;
-  let lineupBusy = false;
   let shownLineup = false;
-  let cooldown = false;
 
-  const apiLineup = { go: (i: number, immediate = false) => goProduct(i, immediate), index: 0, count: items.length, busy: false };
-  const apiDeck = {
-    go: (slide: number, immediate = false) => goSlide(slide, immediate),
+  const apiLineup: LineupAPI = {
+    go: (i, immediate = false) => goProduct(i, immediate),
     index: 0,
-    count: 2 + STILLS.length,
+    count: items.length,
     busy: false,
-    still: 0,
   };
 
-  function setLocked(on: boolean) {
-    document.documentElement.classList.toggle("is-locked", on);
-    if (on) lenis.stop();
-    else lenis.start();
-  }
-
-  function setStage(el: HTMLElement | null) {
-    stages.forEach((s) => s.classList.toggle("is-active", s === el));
-  }
-
-  function showVeil(on: boolean) {
-    if (!veil) return;
-    veil.hidden = !on;
-  }
-
-  function scrollToEl(el: HTMLElement | null, immediate = true) {
-    if (!el) return;
-    const y = Math.round(el.getBoundingClientRect().top + window.scrollY);
-    if (!lenis.isStopped && !immediate) lenis.scrollTo(y, { immediate: false });
-    else window.scrollTo(0, y);
-  }
-
-  function pulse() {
-    cooldown = true;
-    window.setTimeout(() => {
-      cooldown = false;
-    }, 420);
-  }
-
-  function deckIndex() {
-    if (chapter === "hero") return 0;
-    if (chapter === "mood") return 1;
-    if (chapter === "make") return 2 + makeIndex;
-    if (chapter === "lineup") return 2 + STILLS.length + lineupIndex;
-    return 2 + STILLS.length + items.length;
-  }
-
-  function syncDeck() {
-    apiDeck.index = deckIndex();
-    apiDeck.still = chapter === "make" ? makeIndex : -1;
-    apiDeck.busy = makeBusy || moodBusy || lineupBusy;
-  }
-
-  async function ensureShot(i: number) {
-    const img = shots[i]?.querySelector("img");
-    if (!img) return;
-    if (!img.complete || !img.naturalWidth) {
-      await new Promise<void>((resolve, reject) => {
-        img.addEventListener("load", () => resolve(), { once: true });
-        img.addEventListener("error", () => reject(new Error("still failed")), { once: true });
-        if (img.complete && img.naturalWidth) resolve();
-        else img.src = img.src;
-      }).catch(() => undefined);
-    }
-    await img.decode?.().catch(() => undefined);
-  }
-
-  function preloadStills() {
-    void (async () => {
-      for (let i = 0; i < shots.length; i++) await ensureShot(i);
-    })();
-  }
-
-  function applyCopy(i: number, immediate = false) {
-    copies.forEach((el, n) => {
-      gsap.killTweensOf(el);
-      if (n === i) {
-        if (immediate) gsap.set(el, { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0% 0% 0%)" });
-        else {
-          gsap.set(el, { opacity: 0, y: 18, filter: "blur(10px)", clipPath: "inset(18% 0% 0% 0%)" });
-          gsap.to(el, { opacity: 1, y: 0, filter: "blur(0px)", clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power2.out", delay: 0.35 });
-        }
-      } else {
-        if (immediate) gsap.set(el, { opacity: 0, y: 12, filter: "blur(8px)" });
-        else gsap.to(el, { opacity: 0, y: -8, filter: "blur(8px)", duration: 0.35, ease: "power1.in" });
-      }
-    });
-  }
-
-  function updateMakeChrome(i: number, immediate = false) {
-    const n = STILLS.length;
-    if (makeCount) makeCount.textContent = `${String(i + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}`;
-    if (progressBar) {
-      const x = (i + 1) / n;
-      if (immediate) gsap.set(progressBar, { scaleX: x });
-      else gsap.to(progressBar, { scaleX: x, duration: 0.8, ease: "power2.out" });
-    }
-    if (makeHint) makeHint.hidden = i !== n - 1;
-  }
-
-  function playSweep() {
-    if (sweep) {
-      gsap.killTweensOf(sweep);
-      gsap.fromTo(
-        sweep,
-        { x: "-35%", opacity: 0 },
-        { x: "42%", opacity: 0.95, duration: 0.7, ease: "power2.out" },
-      );
-      gsap.to(sweep, { opacity: 0, duration: 0.55, delay: 0.55, ease: "power2.in" });
-    }
-    if (smokeVeil) {
-      gsap.killTweensOf(smokeVeil);
-      gsap.fromTo(smokeVeil, { opacity: 0, y: 20 }, { opacity: 0.72, y: 0, duration: 0.45, ease: "power2.out" });
-      gsap.to(smokeVeil, { opacity: 0, y: -24, duration: 0.85, delay: 0.5, ease: "power2.in" });
-    }
-  }
-
-  function settleShot(el: HTMLElement, on: boolean) {
-    el.classList.toggle("is-on", on);
-    el.classList.toggle("is-live", on);
-    gsap.set(el, { y: 0, scale: 1, opacity: on ? 1 : 0 });
-  }
-
-  async function goMake(i: number, immediate = false) {
-    if (!make || !shots.length) return;
-    i = Math.max(0, Math.min(STILLS.length - 1, i));
-    if (makeBusy && !immediate) return;
-    const from = chapter === "make" ? makeIndex : (i === 0 ? -1 : i);
-    const dir = i >= from ? 1 : -1;
-    chapter = "make";
-    setLocked(true);
-    setStage(make);
-    scrollToEl(make, true);
-    if (moodFx) moodFx.active = false;
-
-    const img = shots[i]?.querySelector("img");
-    const pending = !!(img && (!img.complete || !img.naturalWidth));
-    if (pending) showVeil(true);
-    try {
-      await ensureShot(i);
-      void ensureShot(Math.min(STILLS.length - 1, i + 1));
-    } finally {
-      showVeil(false);
-    }
-
-    if (immediate) {
-      shots.forEach((el, n) => settleShot(el, n === i));
-      applyCopy(i, true);
-      updateMakeChrome(i, true);
-      fx?.setSlide(STILLS[i], false);
-      makeIndex = i;
-      makeBusy = false;
-      syncDeck();
-      return;
-    }
-
-    makeBusy = true;
-    syncDeck();
-    playSweep();
-    const incoming = shots[i];
-    const outgoing = from >= 0 && from !== i ? shots[from] : null;
-    incoming.classList.add("is-on");
-    incoming.classList.remove("is-live");
-    const yIn = dir >= 0 ? -Math.min(window.innerHeight * 0.2, 180) : Math.min(window.innerHeight * 0.14, 120);
-    gsap.killTweensOf(incoming);
-    gsap.set(incoming, { y: yIn, scale: 1.04, opacity: 0 });
-    if (outgoing) {
-      outgoing.classList.remove("is-live");
-      gsap.killTweensOf(outgoing);
-      gsap.to(outgoing, {
-        y: dir >= 0 ? 36 : -40,
-        opacity: 0,
-        scale: 0.98,
-        duration: 0.7,
-        ease: "power2.inOut",
-        onComplete: () => outgoing.classList.remove("is-on"),
-      });
-    }
-    const tl = gsap.timeline({
-      onComplete: () => {
-        incoming.classList.add("is-live");
-        makeBusy = false;
-        syncDeck();
-      },
-    });
-    tl.to(incoming, { opacity: 1, duration: 0.35, ease: "power1.out" }, 0.08)
-      .to(incoming, { y: 0, scale: 1, duration: 1.25, ease: "power3.out" }, 0)
-      .to(incoming, { y: 10, duration: 0.28, ease: "power1.out" }, 1.18)
-      .to(incoming, { y: 0, duration: 0.42, ease: "power2.out" }, 1.46);
-    applyCopy(i, false);
-    updateMakeChrome(i, false);
-    fx?.setSlide(STILLS[i], true);
-    makeIndex = i;
-    syncDeck();
-  }
-
-  const logo = hero?.querySelector("[data-hero-logo]");
-  const kicker = hero?.querySelector("[data-hero-kicker]");
-  const scrollCue = hero?.querySelector("[data-hero-scroll]");
-  let heroIntroTl: gsap.core.Timeline | null = null;
-  if (hero && logo) {
-    gsap.set(logo, { scale: 0.86, opacity: 0 });
-    gsap.set([kicker, scrollCue], { opacity: 0, y: 12 });
-    if (moodEl) gsap.set(moodEl, { opacity: 0 });
-    heroIntroTl = gsap.timeline({ defaults: { ease: "power2.out" } });
-    heroIntroTl.to(logo, { scale: 1, opacity: 1, duration: 1.15 }, 0.1);
-    if (kicker) heroIntroTl.to(kicker, { opacity: 1, y: 0, duration: 0.6 }, 0.45);
-    if (scrollCue) heroIntroTl.to(scrollCue, { opacity: 1, y: 0, duration: 0.55 }, 0.7);
-  }
-
-  if (embersWrap && !embersWrap.childElementCount) {
-    for (let i = 0; i < 18; i++) {
-      const e = document.createElement("span");
-      e.className = "hero__ember";
-      e.style.left = `${8 + Math.random() * 84}%`;
-      e.style.animationDelay = `${Math.random() * 4.8}s`;
-      e.style.animationDuration = `${4.6 + Math.random() * 2.4}s`;
-      embersWrap.appendChild(e);
-    }
-  }
-
-  function resetHeroVisual() {
-    moodTl?.kill();
-    moodTl = null;
-    moodBusy = false;
-    if (moodFx) moodFx.active = false;
-    hero?.classList.remove("is-mood");
-    if (moodEl) gsap.set(moodEl, { opacity: 0 });
-    if (logo) gsap.set(logo, { scale: 1, opacity: 1, filter: "none" });
-    if (kicker) gsap.set(kicker, { opacity: 1, y: 0 });
-    if (instructionEl) {
-      instructionEl.textContent = "Swipe to cook";
-      gsap.set(instructionEl, { opacity: 1 });
-    }
-    if (scrollCue) gsap.set(scrollCue, { opacity: 1, y: 0 });
-  }
-
-  function settleMoodVisual() {
-    if (moodFx) {
-      moodFx.active = true;
-      if (moodFx.time < 1) moodFx.time = 2.4;
-    }
-    if (moodEl) gsap.set(moodEl, { opacity: 1 });
-    if (logo) gsap.set(logo, { scale: 1.1, opacity: 0, filter: "none" });
-    if (kicker) gsap.set(kicker, { opacity: 0, y: -10 });
-    if (instructionEl) {
-      instructionEl.textContent = "Swipe to cook";
-      gsap.set(instructionEl, { opacity: 1 });
-    }
-    if (scrollCue) gsap.set(scrollCue, { opacity: 1, y: 0 });
-  }
-
-  function playMood(immediate = false): Promise<void> {
-    if (!hero) return Promise.resolve();
-    heroIntroTl?.kill();
-    chapter = "mood";
-    setLocked(true);
-    setStage(hero);
-    scrollToEl(hero, true);
-    moodTl?.kill();
-    hero.classList.add("is-mood");
-    if (immediate) {
-      moodBusy = false;
-      settleMoodVisual();
-      syncDeck();
-      return Promise.resolve();
-    }
-    if (moodFx) {
-      moodFx.active = true;
-      if (moodFx.time < 0.2) moodFx.time = 0.6;
-    }
-    moodBusy = true;
-    syncDeck();
-    return new Promise((resolve) => {
-      moodTl = gsap.timeline({
-        onComplete: () => {
-          settleMoodVisual();
-          moodBusy = false;
-          syncDeck();
-          resolve();
-        },
-      });
-      if (moodEl) moodTl.to(moodEl, { opacity: 1, duration: 2.4, ease: "power2.inOut" }, 0);
-      if (logo) moodTl.to(logo, { scale: 1.1, opacity: 0, duration: 3.1, ease: "power2.inOut" }, 0.15);
-      if (kicker) moodTl.to(kicker, { opacity: 0, y: -10, duration: 1.4, ease: "power2.in" }, 0.2);
-      if (instructionEl) {
-        moodTl.to(instructionEl, { opacity: 0, duration: 0.45, ease: "power2.in" }, 1.8);
-        moodTl.add(() => {
-          instructionEl.textContent = "Swipe to cook";
-        });
-        moodTl.to(instructionEl, { opacity: 1, duration: 0.55, ease: "power2.out" });
-      }
-      moodTl.to({}, { duration: 0.15 }, 3.1);
-    });
-  }
+  let bounceTl: gsap.core.Timeline | null = null;
+  let seekingLineup = false;
 
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
@@ -656,6 +355,7 @@ function initMotion() {
     gsap.set(el, { x: x0, y: y0, rotation: from * 13, scaleX: 1, scaleY: 1.06, opacity: 0, zIndex: 2 });
     if (shadow) gsap.set(shadow, { opacity: 0, scaleX: 0.2 });
     const tl = gsap.timeline({ onComplete: onDone });
+    bounceTl = tl;
     tl.to(el, { opacity: 1, duration: 0.14, ease: "none" }, 0)
       .to(el, { x: 0, rotation: 0, duration: 0.64, ease: "power2.in" }, 0)
       .to(el, { y: 0, duration: 0.64, ease: "power3.in" }, 0)
@@ -702,8 +402,8 @@ function initMotion() {
       btn.className = "showcase__dot";
       btn.setAttribute("aria-label", title);
       btn.addEventListener("click", () => {
-        if (chapter !== "lineup" || lineupBusy || i === lineupIndex) return;
-        goProduct(i);
+        if (i === lineupIndex) return;
+        scrollToLineup(i, false);
       });
       dotsWrap.appendChild(btn);
     });
@@ -713,350 +413,188 @@ function initMotion() {
     gsap.set(el, { opacity: 0, y: -40, x: 0 });
   });
 
-  function goProduct(i: number, immediate = false) {
-    if (!items.length || !showcase) return;
-    i = Math.max(0, Math.min(items.length - 1, i));
-    chapter = "lineup";
-    setLocked(true);
-    setStage(showcase);
-    scrollToEl(showcase, true);
-    if (pager) pager.hidden = false;
+  function settleItem(el: HTMLElement, on: boolean) {
+    const shadow = el.querySelector<HTMLElement>(".drop__shadow");
+    gsap.killTweensOf(el);
+    if (shadow) gsap.killTweensOf(shadow);
+    if (on) {
+      gsap.set(el, { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, scale: 1, opacity: 1, zIndex: 2 });
+      if (shadow) gsap.set(shadow, { opacity: 0.48, scaleX: 1 });
+    } else {
+      gsap.set(el, { opacity: 0, zIndex: 0, x: 0, y: 0, rotation: 0, scale: 1 });
+      if (shadow) gsap.set(shadow, { opacity: 0 });
+    }
+  }
 
+  function goProduct(i: number, immediate = false) {
+    if (!items.length) return;
+    i = Math.max(0, Math.min(items.length - 1, i));
     const prev = shownLineup ? lineupIndex : -1;
     const next = items[i];
-    const from = next.dataset.from === "left" ? -1 : 1;
+    const fromDir = i < prev ? -1 : next.dataset.from === "left" ? -1 : 1;
+    const skip = immediate || (prev >= 0 && Math.abs(i - prev) > 1) || (prev < 0 && i !== 0);
 
-    if (immediate) {
-      items.forEach((el, j) => {
-        gsap.killTweensOf(el);
-        const shadow = el.querySelector<HTMLElement>(".drop__shadow");
-        if (j === i) {
-          gsap.set(el, { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, scale: 1, opacity: 1, zIndex: 2 });
-          if (shadow) gsap.set(shadow, { opacity: 0.48, scaleX: 1 });
-        } else {
-          gsap.set(el, { opacity: 0, zIndex: 0 });
-          if (shadow) gsap.set(shadow, { opacity: 0 });
-        }
-      });
+    if (skip) {
+      bounceTl?.kill();
+      bounceTl = null;
+      items.forEach((el, j) => settleItem(el, j === i));
+      items.forEach((el, j) => el.classList.toggle("is-on", j === i));
       lineupIndex = i;
       shownLineup = true;
-      lineupBusy = false;
       apiLineup.index = i;
       apiLineup.busy = false;
       updatePager();
-      syncDeck();
       return;
     }
 
-    lineupBusy = true;
+    if (prev === i && shownLineup) return;
+
+    bounceTl?.kill();
+    bounceTl = null;
+    items.forEach((el, j) => {
+      if (j !== i && j !== prev) settleItem(el, false);
+      el.classList.toggle("is-on", j === i || j === prev);
+    });
+
+    shownLineup = true;
     apiLineup.busy = true;
     const finish = () => {
+      items.forEach((el, j) => {
+        if (j !== i) settleItem(el, false);
+        el.classList.toggle("is-on", j === i);
+      });
       lineupIndex = i;
       shownLineup = true;
-      lineupBusy = false;
       apiLineup.index = i;
       apiLineup.busy = false;
       updatePager();
-      syncDeck();
     };
 
     if (prev >= 0 && prev !== i) {
       exitOut(items[prev]);
-      bounceIn(next, from, finish);
+      bounceIn(next, fromDir, finish);
     } else {
-      bounceIn(next, from, finish);
+      bounceIn(next, fromDir, finish);
     }
     lineupIndex = i;
     apiLineup.index = i;
     updatePager();
-    syncDeck();
   }
 
-  function goHero() {
-    chapter = "hero";
-    setLocked(true);
-    if (pager) pager.hidden = true;
-    resetHeroVisual();
-    setStage(hero);
-    scrollToEl(hero, true);
-    syncDeck();
-  }
-
-  function goRest(anchor?: HTMLElement) {
-    chapter = "rest";
-    if (pager) pager.hidden = true;
-    setStage(null);
-    setLocked(false);
-    scrollToEl(anchor ?? story, false);
-    syncDeck();
-  }
-
-  function goSlide(slide: number, immediate = false) {
-    if (slide <= 0) goHero();
-    else if (slide === 1) void playMood(immediate);
-    else if (slide < 2 + STILLS.length) void goMake(slide - 2, immediate);
-    else goProduct(slide - (2 + STILLS.length), immediate);
-  }
-
-  function intent(dir: 1 | -1) {
-    if (cooldown) return;
-    if (chapter === "hero") {
-      if (dir === 1) {
-        pulse();
-        void playMood(false);
-      }
+  function scrollToLineup(i: number, immediate = false) {
+    if (!lineupST) {
+      goProduct(i, immediate);
       return;
     }
-    if (chapter === "mood") {
-      if (moodBusy) return;
-      if (dir === 1) {
-        pulse();
-        void goMake(0);
-      } else {
-        pulse();
-        goHero();
-      }
-      return;
-    }
-    if (chapter === "make") {
-      if (makeBusy) return;
-      if (dir === 1) {
-        if (makeIndex < STILLS.length - 1) {
-          pulse();
-          void goMake(makeIndex + 1);
-        } else {
-          pulse();
-          goProduct(0);
-        }
-      } else if (makeIndex > 0) {
-        pulse();
-        void goMake(makeIndex - 1);
-      } else {
-        pulse();
-        void playMood(true);
-      }
-      return;
-    }
-    if (chapter === "lineup") {
-      if (lineupBusy) return;
-      if (dir === 1) {
-        if (lineupIndex < items.length - 1) {
-          pulse();
-          goProduct(lineupIndex + 1);
-        } else {
-          pulse();
-          goRest();
-        }
-      } else if (lineupIndex > 0) {
-        pulse();
-        goProduct(lineupIndex - 1);
-      } else {
-        pulse();
-        void goMake(STILLS.length - 1, true);
-      }
-      return;
-    }
-  }
-
-  let wheelAcc = 0;
-  document.addEventListener(
-    "wheel",
-    (e) => {
-      if (chapter === "rest") {
-        if (story && e.deltaY < 0 && window.scrollY <= story.offsetTop + 4) {
-          e.preventDefault();
-          if (!cooldown) {
-            pulse();
-            goProduct(items.length - 1, true);
-          }
-        }
-        return;
-      }
-      e.preventDefault();
-      if (makeBusy || lineupBusy || moodBusy || cooldown) return;
-      wheelAcc += e.deltaY;
-      if (Math.abs(wheelAcc) < 48) return;
-      const dir: 1 | -1 = wheelAcc > 0 ? 1 : -1;
-      wheelAcc = 0;
-      intent(dir);
-    },
-    { passive: false },
-  );
-
-  let ptrX = 0;
-  let ptrY = 0;
-  let ptrDown = false;
-  let lastGestureAt = 0;
-  const ignoreSel = "button, a, [data-mobile-nav], [data-pager], input, textarea";
-
-  function shouldIgnore(target: EventTarget | null) {
-    return !!(target as HTMLElement | null)?.closest(ignoreSel);
-  }
-
-  function pointerBegan(x: number, y: number) {
-    ptrX = x;
-    ptrY = y;
-    ptrDown = true;
-  }
-
-  function pointerEnded(x: number, y: number) {
-    if (!ptrDown) return;
-    ptrDown = false;
-    const now = performance.now();
-    if (now - lastGestureAt < 350) return;
-    const dx = x - ptrX;
-    const dy = y - ptrY;
-    const dist = Math.hypot(dx, dy);
-    let dir: 1 | -1 = 1;
-    if (dist >= 24) {
-      dir = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 1 : -1) : dx < 0 ? 1 : -1;
+    const n = items.length;
+    const p = Math.min(0.999, (i + 0.55) / n);
+    const y = lineupST.start + (lineupST.end - lineupST.start) * p;
+    if (immediate) {
+      seekingLineup = true;
+      lenis.scrollTo(y, { immediate: true });
+      window.scrollTo(0, y);
+      ScrollTrigger.update();
+      goProduct(i, true);
+      requestAnimationFrame(() => {
+        ScrollTrigger.update();
+        goProduct(i, true);
+        seekingLineup = false;
+      });
     } else {
-      dir = 1;
+      lenis.scrollTo(y, { duration: 1.15 });
     }
-    if (chapter === "rest") {
-      if (dir === -1 && story && window.scrollY <= story.offsetTop + 4) {
-        if (!cooldown) {
-          pulse();
-          goProduct(items.length - 1, true);
-        }
-      }
-      return;
-    }
-    lastGestureAt = now;
-    intent(dir);
   }
 
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (shouldIgnore(e.target)) return;
-      pointerBegan(e.clientX, e.clientY);
-    },
-    { passive: true },
-  );
-  document.addEventListener(
-    "pointerup",
-    (e) => {
-      if (shouldIgnore(e.target)) return;
-      pointerEnded(e.clientX, e.clientY);
-    },
-    { passive: true },
-  );
-  document.addEventListener("pointercancel", () => { ptrDown = false; }, { passive: true });
-  document.addEventListener(
-    "touchstart",
-    (e) => {
-      if (shouldIgnore(e.target)) return;
-      const touch = e.changedTouches[0];
-      if (touch) pointerBegan(touch.clientX, touch.clientY);
-    },
-    { passive: true },
-  );
-  document.addEventListener("touchmove", () => undefined, { passive: true });
-  document.addEventListener(
-    "touchend",
-    (e) => {
-      if (shouldIgnore(e.target)) return;
-      const touch = e.changedTouches[0];
-      if (touch) pointerEnded(touch.clientX, touch.clientY);
-    },
-    { passive: true },
-  );
+  apiLineup.go = (i, immediate = false) => scrollToLineup(i, immediate);
 
-  hero?.addEventListener(
-    "click",
-    (e) => {
-      if (shouldIgnore(e.target)) return;
-      if (chapter !== "hero" && chapter !== "mood") return;
-      const now = performance.now();
-      if (now - lastGestureAt < 350) return;
-      lastGestureAt = now;
-      intent(1);
-    },
-    { passive: true },
-  );
-
-  document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented) return;
-    const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-    const down = e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowRight" || (e.key === " " && !target?.closest("button, a"));
-    const up = e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowLeft";
-    if (!down && !up) return;
-    if (chapter === "rest") {
-      if (up && story && window.scrollY <= story.offsetTop + 4) {
-        e.preventDefault();
-        if (!cooldown) {
-          pulse();
-          goProduct(items.length - 1, true);
+  if (showcase && items.length) {
+    const nItems = items.length;
+    lineupST = ScrollTrigger.create({
+      trigger: showcase,
+      start: "top top",
+      end: () => "+=" + window.innerHeight * nItems * 1.15,
+      scrub: 1.2,
+      onEnter: () => {
+        if (pager) pager.hidden = false;
+        if (!shownLineup) goProduct(0, false);
+      },
+      onEnterBack: () => {
+        if (pager) pager.hidden = false;
+      },
+      onUpdate: (self) => {
+        if (seekingLineup) return;
+        const idx = Math.min(nItems - 1, Math.floor(self.progress * nItems + 1e-4));
+        if (idx !== lineupIndex || !shownLineup) {
+          const skip = shownLineup && Math.abs(idx - lineupIndex) > 1;
+          goProduct(idx, skip);
         }
-      }
-      return;
-    }
-    e.preventDefault();
-    intent(down ? 1 : -1);
-  });
-
-  document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => {
-    a.addEventListener("click", (e) => {
-      const id = a.getAttribute("href");
-      if (!id || id === "#") return;
-      const el = document.querySelector<HTMLElement>(id);
-      if (!el) return;
-      e.preventDefault();
-      closeMenu();
-      if (id === "#top") goHero();
-      else if (id === "#smash") void goMake(makeIndex, true);
-      else if (id === "#menu") goProduct(shownLineup ? lineupIndex : 0, shownLineup);
-      else goRest(el);
+      },
     });
+  }
+
+  document.querySelectorAll<HTMLElement>(".story, .visit").forEach((el) => {
+    const copy = el.querySelector("[data-copy]") ?? el;
+    gsap.fromTo(
+      copy,
+      { opacity: 0, y: 28 },
+      {
+        opacity: 1,
+        y: 0,
+        ease: "none",
+        scrollTrigger: {
+          trigger: el,
+          start: "top 75%",
+          end: "top 35%",
+          scrub: 0.9,
+        },
+      },
+    );
   });
 
-  let last = 0;
-  gsap.ticker.add(() => {
-    const now = gsap.ticker.time;
-    const dt = Math.min(0.05, now - last || 0.016);
-    last = now;
-    if (fx && chapter === "make") {
-      fx.tick(dt);
-      fx.draw();
-    }
-    if (moodFx) {
-      moodFx.tick(dt);
-      moodFx.draw();
-    }
-  });
+  function chapter(): Chapter {
+    const y = window.scrollY || 0;
+    if (heroST && y < heroST.end - 8) return heroST.progress < 0.42 ? "hero" : "mood";
+    if (makeST && y < makeST.end - 8) return "make";
+    if (lineupST && y < lineupST.end - 8) return "lineup";
+    return "rest";
+  }
 
-  void (async () => {
-    await Promise.all([fx?.preload(), moodFx?.preload()]);
-  })();
-  preloadStills();
+  function seekST(st: ScrollTrigger | undefined, progress: number, immediate = true) {
+    if (!st) return;
+    const p = Math.max(0, Math.min(1, progress));
+    const y = st.start + (st.end - st.start) * p;
+    if (immediate) {
+      lenis.scrollTo(y, { immediate: true, force: true });
+      window.scrollTo(0, y);
+      st.scroll(y);
+      ScrollTrigger.update();
+      const tw = st.getTween?.();
+      if (tw) tw.progress(1);
+      if (st.animation) st.animation.progress(p);
+    } else {
+      lenis.scrollTo(y);
+    }
+  }
 
   const win = window as Window & {
     __lenis?: Lenis;
-    __deck?: typeof apiDeck;
-    __lineup?: typeof apiLineup;
+    __makeST?: ScrollTrigger;
+    __heroST?: ScrollTrigger;
+    __lineupST?: ScrollTrigger;
+    __lineup?: LineupAPI;
     __chapter?: () => Chapter;
-    __goChapter?: (name: Chapter, opts?: { product?: number; immediate?: boolean }) => void;
-    __intro?: { play: (immediate?: boolean) => void };
+    __seekMake?: (p: number, immediate?: boolean) => void;
+    __seekHero?: (p: number, immediate?: boolean) => void;
   };
   win.__lenis = lenis;
-  win.__deck = apiDeck;
+  win.__makeST = makeST;
+  win.__heroST = heroST;
+  win.__lineupST = lineupST;
   win.__lineup = apiLineup;
-  win.__intro = { play: (immediate = false) => playMood(immediate) };
-  win.__chapter = () => chapter;
-  win.__goChapter = (name, opts) => {
-    if (name === "hero") goHero();
-    else if (name === "mood") void playMood(opts?.immediate ?? true);
-    else if (name === "make") void goMake(typeof opts?.product === "number" ? opts.product : makeIndex, opts?.immediate ?? true);
-    else if (name === "lineup") goProduct(opts?.product ?? lineupIndex, opts?.immediate ?? false);
-    else goRest();
-  };
+  win.__chapter = chapter;
+  win.__seekMake = (p, immediate = true) => seekST(makeST, p, immediate);
+  win.__seekHero = (p, immediate = true) => seekST(heroST, p, immediate);
 
-  applyCopy(0, true);
-  updateMakeChrome(0, true);
-  setStage(hero);
-  syncDeck();
   window.addEventListener("load", () => ScrollTrigger.refresh());
+  window.addEventListener("resize", () => ScrollTrigger.refresh());
 }
