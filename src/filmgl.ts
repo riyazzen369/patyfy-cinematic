@@ -12,15 +12,15 @@
  */
 
 /** Total film length in seconds. */
-export const FILM_SECONDS = 6.5;
+export const FILM_SECONDS = 6.0;
 /** The eight key stills (frame numbers in public/images/make/seq): hold, drop, raw ball, smash, sear, melt, stack, plate. */
 export const KEY_FRAMES = [0, 5, 9, 14, 19, 24, 29, 34];
 /** When each key still takes over (seconds). Transitions are centred on these times. */
-export const KEY_STARTS = [0, 0.78, 1.6, 2.55, 3.45, 4.28, 5.02, 5.75];
+export const KEY_STARTS = [0, 0.72, 1.48, 2.35, 3.18, 3.95, 4.63, 5.3];
 /** Which caption (0..6) each key belongs to: the raw ball shares "The drop". */
 export const KEY_CAPTION = [0, 1, 1, 2, 3, 4, 5, 6];
 /** Length of the zoom-through / smoke dissolve between two stills. */
-export const TRANSITION = 0.44;
+export const TRANSITION = 0.42;
 /** Caption start times derived from the keys (first key of each caption). */
 export const CAPTION_STARTS = KEY_CAPTION.reduce<number[]>((acc, c, k) => {
   if (acc[c] === undefined) acc[c] = KEY_STARTS[k];
@@ -94,11 +94,11 @@ vec2 coord(vec2 base, float scale, vec2 pan, float depth){
 vec3 grab(sampler2D tex, vec2 base, float scale, vec2 pan, float depth){
   if (uBlur > 0.002) {
     vec3 acc = vec3(0.0);
-    for (int i = 0; i < 5; i++){
-      float k = (float(i) / 4.0 - 0.5) * uBlur;
+    for (int i = 0; i < 7; i++){
+      float k = (float(i) / 6.0 - 0.5) * uBlur;
       acc += texture2D(tex, clamp(coord(base, scale * (1.0 + k), pan, depth), 0.001, 0.999)).rgb;
     }
-    return acc * 0.2;
+    return acc * (1.0 / 7.0);
   }
   return texture2D(tex, clamp(coord(base, scale, pan, depth), 0.001, 0.999)).rgb;
 }
@@ -123,8 +123,8 @@ void main(){
   if (uTr > 0.0005) {
     vec3 b = grab(uB, base, uScaleB, uPanB, depth);
     // Smoke-shaped dissolve: B is revealed through drifting smoke, not a flat fade.
-    float n = fbm(uv * vec2(2.2, 3.2) + vec2(uTime * 0.15, -uTime * 0.55));
-    float m = smoothstep(n - 0.22, n + 0.22, uTr * 1.44 - 0.22);
+    float n = fbm(uv * vec2(1.6, 2.4) + vec2(uTime * 0.15, -uTime * 0.55));
+    float m = smoothstep(n - 0.3, n + 0.3, uTr * 1.6 - 0.3);
     col = mix(col, b, m);
     edge = m * (1.0 - m) * 4.0;
   } else {
@@ -184,10 +184,10 @@ const STRIDE = 7;
 
 /** One-off moments (film seconds) that fire while the film plays forward. */
 const MOMENTS = [
-  { t: 1.8, kind: "land" },   // the raw ball meets the steel
-  { t: 2.68, kind: "press" },  // the smash press lands (punches through the transition)
-  { t: 3.58, kind: "sear" },   // crust starts to sing
-  { t: 5.2, kind: "stack" },   // a last puff as the burger is built
+  { t: 1.66, kind: "land" },   // the raw ball meets the steel
+  { t: 2.47, kind: "press" },  // the smash press lands (punches through the transition)
+  { t: 3.3, kind: "sear" },   // crust starts to sing
+  { t: 4.8, kind: "stack" },   // a last puff as the burger is built
 ] as const;
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -406,11 +406,11 @@ export class FilmGL {
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.steamBoost = Math.max(0, this.steamBoost - dt * 0.45);
 
-    const rate = 2.5 + (ft >= 2.55 ? 2.5 : 0) + this.steamBoost * 5;
+    const rate = 2.5 + (ft >= 2.35 ? 2.5 : 0) + this.steamBoost * 5;
     const spawn = rate * dt;
     const whole = Math.floor(spawn);
     this.spawnSteam(whole + (Math.random() < spawn - whole ? 1 : 0));
-    if (ft >= 3.45 && ft < 5.1 && Math.random() < dt * 14) this.spawnSparks(1, 0.5, 0.74, 0.2);
+    if (ft >= 3.18 && ft < 4.7 && Math.random() < dt * 14) this.spawnSparks(1, 0.5, 0.74, 0.2);
 
     for (let i = this.steam.length - 1; i >= 0; i--) {
       const s = this.steam[i];
