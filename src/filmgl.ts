@@ -324,6 +324,30 @@ export class FilmGL {
     this.uploadAll();
   }
 
+  /** Same as setKeys, but uploads one texture per task so no single long task blocks the page. */
+  async setKeysAsync(bitmaps: ImageBitmap[]) {
+    this.keys = bitmaps;
+    this.tex.forEach((t) => this.gl.deleteTexture(t));
+    this.tex = [];
+    for (const bmp of bitmaps) {
+      await new Promise<void>((r) => setTimeout(r, 0));
+      this.uploadOne(bmp);
+    }
+  }
+
+  private uploadOne(bmp: ImageBitmap) {
+    const gl = this.gl;
+    const t = gl.createTexture();
+    if (!t) return;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bmp);
+    this.tex.push(t);
+  }
+
   private uploadAll() {
     const gl = this.gl;
     this.tex = [];

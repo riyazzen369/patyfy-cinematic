@@ -40,16 +40,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeMenu();
 });
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
 /** Backing-store size in device pixels; drawing stays in CSS pixels. */
 function sizeCanvas(canvas: HTMLCanvasElement, cssW: number, cssH: number) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -81,8 +71,8 @@ function seedEmbers(root: HTMLElement, className = "make__ember") {
 class MoodFX {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  smoke: HTMLImageElement[] = [];
-  steam: HTMLImageElement[] = [];
+  smoke: ImageBitmap[] = [];
+  steam: ImageBitmap[] = [];
   time = 0;
   active = false;
   cssW = 540;
@@ -93,29 +83,39 @@ class MoodFX {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d", { alpha: true })!;
     const desktop = window.innerWidth >= 768;
-    this.cssW = desktop ? 720 : 540;
-    this.cssH = desktop ? 1290 : 968;
-    this.dpr = sizeCanvas(canvas, this.cssW, this.cssH);
+    // Soft smoke needs no resolution: a small backing store keeps each frame cheap on phones.
+    this.cssW = desktop ? 360 : 270;
+    this.cssH = desktop ? 645 : 484;
+    this.dpr = 1;
+    sizeCanvas(canvas, this.cssW, this.cssH);
+    canvas.width = this.cssW;
+    canvas.height = this.cssH;
   }
 
   async preload() {
     const loadSeq = (dir: string, n: number) =>
       Promise.all(
-        Array.from({ length: n }, (_, i) =>
-          loadImage(`./images/overlays/${dir}/${String(i).padStart(2, "0")}.webp`),
-        ),
+        Array.from({ length: n }, async (_, i) => {
+          // Decode + downscale off the main thread; drawing an ImageBitmap is then almost free.
+          const res = await fetch(`./images/overlays/${dir}/${String(i).padStart(2, "0")}.webp`);
+          const blob = await res.blob();
+          return createImageBitmap(blob, { resizeWidth: 360, resizeQuality: "low" });
+        }),
       );
     const [smoke, steam] = await Promise.all([loadSeq("smoke-seq", 10), loadSeq("steam-seq", 10)]);
     this.smoke = smoke;
     this.steam = steam;
   }
 
+  frame = 0;
   tick(dt: number) {
     if (!this.active) return;
     this.time += dt;
   }
 
   draw() {
+    // ~30 fps is plenty for slow smoke, and skipping alternate frames halves the main-thread cost.
+    if (this.frame++ % 3 !== 0) return;
     const w = this.cssW,
       h = this.cssH;
     const ctx = this.ctx;
@@ -124,7 +124,7 @@ class MoodFX {
     if (!this.active || !this.smoke.length) return;
     const t = this.time;
     const drawLayer = (
-      seq: HTMLImageElement[],
+      seq: ImageBitmap[],
       x: number,
       y: number,
       scale: number,
@@ -142,7 +142,6 @@ class MoodFX {
     const rise = (t * 22) % (h * 0.3);
     drawLayer(this.smoke, w * 0.5 + driftX, h * 0.68 - rise * 0.3, 1.7, 0.72, 0);
     drawLayer(this.smoke, w * 0.36 - driftX * 0.5, h * 0.8 - rise * 0.2, 1.45, 0.55, 4);
-    drawLayer(this.smoke, w * 0.62 + driftX * 0.4, h * 0.74 - rise * 0.15, 1.3, 0.4, 7);
     if (this.steam.length) {
       drawLayer(this.steam, w * 0.54 + driftX * 0.3, h * 0.58 - rise * 0.6, 1.3, 0.55, 2);
       drawLayer(this.steam, w * 0.42 - driftX, h * 0.68 - rise * 0.45, 1.15, 0.42, 6);
@@ -200,7 +199,7 @@ function initMotion() {
     moodFx = new MoodFX(moodCanvas);
     const bootMood = () => { void moodFx?.preload(); };
     const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const later = () => (ric ? ric(bootMood, { timeout: 4000 }) : setTimeout(bootMood, 1500));
+    const later = () => setTimeout(() => (ric ? ric(bootMood, { timeout: 4000 }) : bootMood()), 3500);
     if (document.readyState === "complete") later();
     else window.addEventListener("load", later, { once: true });
   }
@@ -233,7 +232,11 @@ function initMotion() {
     if (moodEl) {
       gsap.set(moodEl, { opacity: 0.55 });
       hero.classList.add("is-mood");
-      if (moodFx) moodFx.active = true;
+      if (moodFx) {
+        moodFx.active = true;
+        // Stop painting smoke the moment the hero leaves the screen.
+        new IntersectionObserver(([e]) => { if (moodFx) moodFx.active = e.isIntersecting; }).observe(hero);
+      }
     }
   }
 
@@ -474,7 +477,7 @@ function initMotion() {
       );
       if (keys.every((k): k is ImageBitmap => !!k)) {
         filmBitmaps = keys;
-        filmGL.setKeys(keys); // uploaded to the GPU now, so nothing uploads during play
+        await filmGL.setKeysAsync(keys); // uploaded to the GPU now (one texture per task), so nothing uploads during play
         makeReady = true;
         renderFilm(0);
         return;
@@ -535,9 +538,10 @@ function initMotion() {
       }
       return preloadPromise;
     };
-    const kick = () => { void ensurePreload(); };
-    const ric2 = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const arm = () => (ric2 ? ric2(kick, { timeout: 2500 }) : setTimeout(kick, 1200));
+    const kick = () => {
+      void ensurePreload().then(() => hydrateLazy(document));
+    };
+    const arm = () => setTimeout(kick, 6000);
     if (document.readyState === "complete") arm();
     else window.addEventListener("load", arm, { once: true });
     ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) =>
