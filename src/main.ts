@@ -242,7 +242,7 @@ function initMotion() {
   let preloadPromise: Promise<void> = Promise.resolve();
 
   const filmCanvas = make?.querySelector<HTMLCanvasElement>("[data-make-film]") ?? null;
-  const filmCtx = filmCanvas?.getContext("2d", { alpha: false, desynchronized: true }) ?? null;
+  const filmCtx = filmCanvas?.getContext("2d", { alpha: false }) ?? null;
   let filmBitmaps: ImageBitmap[] = [];
   function filmEase(t: number) {
     const x = Math.max(0, Math.min(1, t));
@@ -288,6 +288,9 @@ function initMotion() {
     const dh = bmp.height * r;
     const x = (w - dw) * 0.5;
     const y = (h - dh) * 0.48;
+    filmCtx.imageSmoothingEnabled = true;
+    // Only pay for high-quality filtering when a frame is really downscaled (1080 frames on small canvases).
+    filmCtx.imageSmoothingQuality = r < 0.75 ? "high" : "low";
     filmCtx.globalAlpha = alpha;
     filmCtx.drawImage(bmp, x, y, dw, dh);
   }
@@ -300,7 +303,8 @@ function initMotion() {
     const f = Math.min(n - 1, Math.max(0, e * (n - 1)));
     const i = Math.min(n - 1, Math.floor(f));
     const frac = f - i;
-    const blend = frac * frac * (3 - 2 * frac);
+    // Linear crossfade: a smoothstep here stalls at every frame boundary and reads as flutter.
+    const blend = frac;
     // One unbroken push-in across the whole make; ease back slightly as the plate lands.
     const scale = p >= 0.92 ? 1.07 - (p - 0.92) * (0.04 / 0.08) : 1.02 + 0.05 * e;
     filmCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -360,34 +364,56 @@ function initMotion() {
     if (filmBitmaps.length) renderFilm(0);
   }
 
+  async function loadFilmBitmap(src: string): Promise<ImageBitmap | null> {
+    // fetch -> createImageBitmap decodes off the main thread (no jank while the page is live).
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error(src);
+      const blob = await res.blob();
+      return await createImageBitmap(blob, { colorSpaceConversion: "none" });
+    } catch {
+      /* fall back to an <img> decode */
+    }
+    try {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
+      await img.decode();
+      return await createImageBitmap(img);
+    } catch {
+      return null;
+    }
+  }
+
+  // Draw every bitmap once off-screen so each texture is uploaded to the GPU now,
+  // not the first time it appears mid-play (that first draw is what caused hitches).
+  async function warmFilmBitmaps(bitmaps: ImageBitmap[]) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(window.innerWidth * dpr));
+    c.height = Math.max(1, Math.round(window.innerHeight * dpr));
+    const ctx = c.getContext("2d", { alpha: false });
+    if (!ctx) return;
+    ctx.imageSmoothingQuality = "high";
+    const deadline = performance.now() + 4000;
+    for (let i = 0; i < bitmaps.length; i += 3) {
+      for (const b of bitmaps.slice(i, i + 3)) ctx.drawImage(b, 0, 0, c.width, c.height);
+      ctx.getImageData(0, 0, 1, 1); // force the GPU work to actually flush
+      if (performance.now() > deadline) break;
+      await new Promise<void>((r) => setTimeout(r, 0));
+    }
+  }
+
   async function decodeShots() {
     const ext = (await canAvif()) ? "avif" : "webp";
     const w = filmWidth();
     const loaded = await Promise.all(
-      Array.from({ length: FILM_COUNT }, async (_, i) => {
-        const src = `./images/make/seq/f_${String(i).padStart(2, "0")}-${w}.${ext}`;
-        const img = new Image();
-        img.decoding = "async";
-        img.src = src;
-        try {
-          if (typeof img.decode === "function") await img.decode();
-          else {
-            await new Promise<void>((resolve, reject) => {
-              img.onload = () => resolve();
-              img.onerror = () => reject(new Error(src));
-            });
-          }
-        } catch {
-          return null;
-        }
-        try {
-          return await createImageBitmap(img);
-        } catch {
-          return null;
-        }
-      }),
+      Array.from({ length: FILM_COUNT }, (_, i) =>
+        loadFilmBitmap(`./images/make/seq/f_${String(i).padStart(2, "0")}-${w}.${ext}`),
+      ),
     );
     filmBitmaps = loaded.filter((b): b is ImageBitmap => !!b);
+    await warmFilmBitmaps(filmBitmaps);
     // Also warm the seven masters used for reduced-motion / fallback seeks.
     const imgs = shots
       .map((s) => s.querySelector("img"))
@@ -629,7 +655,7 @@ function initMotion() {
     plateHeld = false;
     plateArmed = false;
     mode = "make";
-    make?.classList.add("is-playing", "is-filming");
+    make?.classList.add("is-playing");
     captureMakeAnchor();
     setStage(make);
     setLocked(true);
@@ -640,6 +666,7 @@ function initMotion() {
     resetVisuals(true);
     make?.classList.add("is-playing", "is-filming");
     renderFilm(0);
+    renderFilm(0); // second pass after the canvas is laid out, so it never shows a blank frame
     makeTl = buildMakeTimeline();
     makeTl.eventCallback("onComplete", finishMake);
     makeTl.play(0);

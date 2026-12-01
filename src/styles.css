@@ -728,6 +728,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
     url("/images/overlays/smoke.webp") center 60% / cover no-repeat,
     radial-gradient(ellipse at 50% 70%, rgba(20, 12, 8, 0.35), transparent 70%);
   mix-blend-mode: screen;
+  will-change: opacity, transform;
 }
 .make__tick {
   position: absolute;
@@ -754,7 +755,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   display: block;
 }
 .make__poster { z-index: 0; }
-.make__film { z-index: 1; }
+.make__film { z-index: 1; transform: translateZ(0); backface-visibility: hidden; }
 .make__fx { z-index: 2; pointer-events: none; }
 .make__grade {
   position: absolute;
