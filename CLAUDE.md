@@ -74,7 +74,7 @@ The important interaction test is in `tests/touch.spec.ts`: one Android swipe st
 
 Useful `window` hooks (set in `src/main.ts`, for tests and debugging):
 
-- `__makeReady()`, `__playMake()`, `__makePlaying()`, `__makeDone()`, `__makeDuration` (5.5), `__makeFrames()` (33)
+- `__makeReady()`, `__playMake()`, `__makePlaying()`, `__makeDone()`, `__makeDuration` (7.9), `__makeFrames()` (37)
 - `__holdPlate()`, `__plateHeld()`, `__seekMakeShot(index)`, `__chapter()`
 - `__enterLineup(i?, immediate?)`, `__lineup` `{ go, index, count, busy }`
 - `__goVisit()`, `__goRest()`, `__lenis`
@@ -91,7 +91,7 @@ patyfy-cinematic/
   tests/*.spec.ts
   public/images/logo*.webp   # official cropped badge — do not redraw
   public/images/make/        # 7 masters (+ unused 01b–07b bridges) at 720/1080/1440
-  public/images/make/seq/    # 33 film frames, f_00…f_32 at 720 and 1080, AVIF+WebP + manifest.json
+  public/images/make/seq/    # 37 film frames, f_00…f_36 at 720 and 1080, AVIF+WebP + manifest.json
   public/images/products/    # 6 lineup cutouts
   public/images/overlays/    # smoke, steam, grain, leak, ember sequences
   public/fonts/              # Oswald + Outfit (self-hosted)
@@ -138,13 +138,13 @@ Any single downward **touch, swipe, wheel or key** (or a short tap on the hero) 
 
 Scroll is **locked** while it plays (`lenis.stop()`, `is-locked`, `is-filming`). There is **no progress bar** and no video-player UI.
 
-**33 frames, 5.5 seconds total.**
+**37 frames, 7.9 seconds total.** Frames f_08–f_13 are the gloved-hand-over-raw-ball still (generated, watermark inpainted) inserted just before the press by `scripts/insert-ball-beat.py`; do not re-run that script on the current sequence.
 
 - Built by `scripts/build-film-seq.py` from the seven 1536 masters.
 - Beats: Hold, Drop, Smash, Sear, Melt, Stack, Plate.
 - Intra-shot: three mild centred push-ins per beat (LANCZOS, focal point 50% / 48%). Plate zooms stay small (1.00–1.05) so the burger stays fully legible.
 - Inter-shot: two DIS optical-flow blends, falling back to a soft dissolve if the warp smears. Stored as `public/images/make/seq/f_00` … `f_32`.
-- Beat starts in the sequence: `FILM_BEATS = [0, 5, 10, 15, 20, 25, 30]` (last stills are 30–32, the plated burger).
+- Beat starts in the sequence: `FILM_BEATS = [0, 5, 14, 19, 24, 29, 34]` (last stills are 34–36, the plated burger).
 - Playback is a **canvas flipbook** (`[data-make-film]`): eased time maps across 32 steps; adjacent frames always crossfade (smoothstep); one unbroken push-in from scale ~1.02 to ~1.07, easing back slightly as the plate lands. Smoke opacity and drift carry across the whole 5.5 s. Captions fade with each beat (~0.38 s overlaps).
 - `prefers-reduced-motion`: no film; the seven masters stack statically.
 

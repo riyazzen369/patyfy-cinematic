@@ -46,13 +46,13 @@ test("a single android swipe autoplays the make and stops on the plated burger",
   expect(meta.frames).toBeGreaterThanOrEqual(20);
   expect(meta.frames).toBeLessThanOrEqual(40);
   expect(meta.duration).toBeGreaterThanOrEqual(6);
-  expect(meta.duration).toBeLessThanOrEqual(8);
+  expect(meta.duration).toBeLessThanOrEqual(9);
   await page.waitForFunction(() => {
     const w = window as unknown as { __plateHeld?: () => boolean; __makeDone?: () => boolean };
     return w.__plateHeld?.() === true || w.__makeDone?.() === true;
-  }, { timeout: 9_000 });
+  }, { timeout: 10_000 });
   const elapsed = Date.now() - started;
-  expect(elapsed).toBeLessThan(9_000);
+  expect(elapsed).toBeLessThan(10_000);
 
   await page.waitForTimeout(80);
   const plateCopy = await page.evaluate(() => {

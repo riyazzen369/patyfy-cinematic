@@ -224,9 +224,10 @@ function initMotion() {
     }
   }
 
-  const FILM_COUNT = 33;
-  const FILM_DURATION = 7;
-  const FILM_BEATS = [0, 5, 10, 15, 20, 25, 30];
+  const FILM_COUNT = 37;
+  const FILM_DURATION = 7.9;
+  // Beat starts. The raw-ball still (f_08–f_13) sits inside the Drop beat, just before the press at f_14.
+  const FILM_BEATS = [0, 5, 14, 19, 24, 29, 34];
   const playDuration = FILM_DURATION;
   const shots = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-shot]")) : [];
   const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
