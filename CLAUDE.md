@@ -31,6 +31,7 @@ The goal is a **mobile-first, 9:16, photoreal, cinematic marketing site** — no
 7. **No Argentine Paty branding.** This is the Trichy kitchen, not the Argentine chain.
 8. **Do not push `.github/workflows/pages.yml`.** The GitHub token lacks `workflow` scope. A local copy may exist under `/workspace/patyfy-cinematic/docs/` (gitignored). Deploy by force-pushing `dist` to `gh-pages` instead (see Deploy).
 9. **rembg:** only use the already-present `isnet-general-use` model. Do not download `bria-rmbg` or other new weights.
+10. **The raw-ball still is permanent.** The gloved-hand-over-raw-ball image (`scripts/sources/02c-ball.jpg`, film frames f_08–f_13) must always stay in the making film, right before the press (Smash beat). Its corner generator watermark must stay removed; never ship the original watermarked file. If the film is rebuilt or re-timed, keep this beat in the same place.
 
 ---
 
