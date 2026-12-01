@@ -27,16 +27,24 @@ export const CAPTION_STARTS = KEY_CAPTION.reduce<number[]>((acc, c, k) => {
   return acc;
 }, []);
 
+/**
+ * Vertical direction of the transition out of each still: +1 = the picture slides DOWN (new shot
+ * drops in from above: the drop, the press), -1 = it slides UP (the burger comes together and rises).
+ */
+const SLIDE_DIR = [1, 1, 1, -1, -1, -1, -1];
+/** How far (in image heights) a transition travels; kept inside the zoom-through overscan. */
+const SLIDE = 0.055;
+
 /** Slow camera move over each still: [scale from, scale to, pan from x,y, pan to x,y]. */
 const CAMERA: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
   [1.05, 1.13, 0.0, 0.006, 0.0, -0.004],
-  [1.07, 1.14, 0.008, 0.0, -0.004, 0.004],
-  [1.06, 1.13, -0.008, 0.004, 0.004, -0.004],
+  [1.07, 1.14, 0.008, 0.014, -0.004, -0.014],   // the drop: the frame tilts down with the falling ball
+  [1.06, 1.13, -0.008, 0.012, 0.004, -0.012],
   [1.07, 1.14, 0.004, 0.006, -0.006, -0.002],
   [1.06, 1.13, -0.006, 0.0, 0.006, 0.004],
   [1.07, 1.14, 0.006, -0.004, -0.004, 0.004],
-  [1.06, 1.12, -0.004, 0.004, 0.004, -0.004],
-  [1.1, 1.03, 0.004, -0.004, 0.0, 0.0],   // the plate settles to a calm, centred rest
+  [1.06, 1.12, -0.004, -0.012, 0.004, 0.012],   // the stack rises
+  [1.1, 1.03, 0.004, -0.016, 0.0, 0.0],   // the plate settles to a calm, centred rest
 ];
 
 export interface FilmFrame {
@@ -498,6 +506,12 @@ export class FilmGL {
     const e = tr * tr * tr * (tr * (tr * 6 - 15) + 10);
     const camA = this.camera(a, t);
     const camB = this.camera(b, t);
+    if (b !== a) {
+      // Vertical slide: the old shot leaves in the scene's direction, the new one arrives from behind it.
+      const dir = SLIDE_DIR[a] ?? 0;
+      camA.y -= dir * SLIDE * e;
+      camB.y += dir * SLIDE * (1 - e);
+    }
     // Zoom-through: the old shot pushes in and away, the new shot settles in from slightly closer.
     const scaleA = camA.scale * (1 + 0.18 * e * e);
     const scaleB = camB.scale * (1 + 0.15 * (1 - e) * (1 - e));
