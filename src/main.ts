@@ -3,6 +3,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { FilmGL } from "./filmgl";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -243,7 +244,9 @@ function initMotion() {
   let preloadPromise: Promise<void> = Promise.resolve();
 
   const filmCanvas = make?.querySelector<HTMLCanvasElement>("[data-make-film]") ?? null;
-  const filmCtx = filmCanvas?.getContext("2d", { alpha: false }) ?? null;
+  // Prefer the real-time WebGL renderer (camera, parallax, steam, sparks); fall back to plain 2D.
+  const filmGL = filmCanvas ? FilmGL.create(filmCanvas) : null;
+  const filmCtx = filmCanvas && !filmGL ? filmCanvas.getContext("2d", { alpha: false }) : null;
   let filmBitmaps: ImageBitmap[] = [];
   function filmEase(t: number) {
     const x = Math.max(0, Math.min(1, t));
@@ -296,8 +299,19 @@ function initMotion() {
     filmCtx.drawImage(bmp, x, y, dw, dh);
   }
 
-  function renderFilm(p: number) {
-    if (!filmCtx || !filmCanvas || filmBitmaps.length === 0) return;
+  function renderFilm(p: number, live = false) {
+    if (!filmCanvas || filmBitmaps.length === 0) return;
+    if (filmGL) {
+      sizeFilmCanvas();
+      const n = filmBitmaps.length;
+      const e = filmEase(p);
+      const f = Math.min(n - 1, Math.max(0, e * (n - 1)));
+      // Margin for camera drift; settles to a small, fully legible plate.
+      const scale = p >= 0.92 ? 1.0865 - (p - 0.92) * (0.0565 / 0.08) : 1.04 + 0.05 * e;
+      filmGL.draw({ f, p, scale, live }, Math.min(window.devicePixelRatio || 1, 2));
+      return;
+    }
+    if (!filmCtx) return;
     sizeFilmCanvas();
     const n = filmBitmaps.length;
     const e = filmEase(p);
@@ -326,10 +340,11 @@ function initMotion() {
       if (i === 0) {
         tl.set(copy, { opacity: 1, y: 0 }, 0);
       } else {
-        tl.fromTo(copy, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: fade, ease: "power2.out" }, Math.max(0, start - fade * 0.35));
+        // The new caption starts only once the previous one has gone: no overlapping text.
+        tl.fromTo(copy, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: fade, ease: "power2.out" }, start);
       }
       if (i < n - 1) {
-        tl.to(copy, { opacity: 0, y: -8, duration: fade, ease: "power2.in" }, next - fade * 0.55);
+        tl.to(copy, { opacity: 0, y: -8, duration: fade, ease: "power2.in" }, Math.max(0, next - fade));
       }
     });
   }
@@ -362,6 +377,7 @@ function initMotion() {
     }
     if (smoke) gsap.set(smoke, { opacity: smokeLevels[0] ?? 0.14, x: 0, y: 0 });
     markLiveShots(0);
+    filmGL?.reset();
     if (filmBitmaps.length) renderFilm(0);
   }
 
@@ -414,7 +430,12 @@ function initMotion() {
       ),
     );
     filmBitmaps = loaded.filter((b): b is ImageBitmap => !!b);
-    await warmFilmBitmaps(filmBitmaps);
+    if (filmGL) {
+      filmGL.setFrames(filmBitmaps);
+      filmGL.prime();
+    } else {
+      await warmFilmBitmaps(filmBitmaps);
+    }
     // Also warm the seven masters used for reduced-motion / fallback seeks.
     const imgs = shots
       .map((s) => s.querySelector("img"))
@@ -457,7 +478,7 @@ function initMotion() {
         const p = playDuration ? Math.min(1, t / playDuration) : 1;
         makeProgress = p;
         make?.classList.add("is-filming");
-        renderFilm(p);
+        renderFilm(p, true);
       },
     });
     tl.to({}, { duration: playDuration, ease: "none" }, 0);
@@ -591,6 +612,18 @@ function initMotion() {
     holdPlate();
   }
 
+  // While resting on the plate keep the steam and shimmer alive (WebGL only).
+  let ambientRaf = 0;
+  function ambientLoop() {
+    ambientRaf = 0;
+    if (!filmGL || !plateHeld || mode !== "make") return;
+    if (!document.hidden) renderFilm(1, true);
+    ambientRaf = requestAnimationFrame(ambientLoop);
+  }
+  function startAmbient() {
+    if (filmGL && !ambientRaf) ambientRaf = requestAnimationFrame(ambientLoop);
+  }
+
   function holdPlate() {
     if (mode === "lineup") return;
     if (performance.now() < gateCoolUntil) return;
@@ -608,6 +641,7 @@ function initMotion() {
     setLocked(true);
     snapPlate();
     setPlateHold(true);
+    startAmbient();
     if (!already) {
       plateArmed = false;
       window.setTimeout(() => {

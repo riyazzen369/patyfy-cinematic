@@ -147,6 +147,7 @@ Scroll is **locked** while it plays (`lenis.stop()`, `is-locked`, `is-filming`).
 - Inter-shot: two DIS optical-flow blends, falling back to a soft dissolve if the warp smears. Stored as `public/images/make/seq/f_00` … `f_32`.
 - Beat starts in the sequence: `FILM_BEATS = [0, 5, 14, 19, 24, 29, 34]` (last stills are 34–36, the plated burger).
 - Playback is a **canvas flipbook** (`[data-make-film]`): eased time maps across 32 steps; adjacent frames always crossfade (smoothstep); one unbroken push-in from scale ~1.02 to ~1.07, easing back slightly as the plate lands. Smoke opacity and drift carry across the whole 5.5 s. Captions fade with each beat (~0.38 s overlaps).
+- **Real-time renderer (`src/filmgl.ts`):** the film is drawn with WebGL (single full-screen shader + GPU point-sprite particles). It adds handheld camera drift, depth-style parallax (centre-weighted, no depth model), impact shake and flash at the press, heat shimmer, bloom, flicker, grain, and live steam / embers / sparks. Moments are keyed to frame positions in `MOMENTS` (ball lands f10, press f15, sear f19, stack f29). Steam thins out at the plate so the burger stays fully legible. If WebGL is unavailable, `main.ts` falls back to the plain 2D canvas path. Zero downloads: code only.
 - `prefers-reduced-motion`: no film; the seven masters stack statically.
 
 The seven `<figure data-shot>` masters remain in the DOM for reduced motion, fallback, and `__seekMakeShot`.
