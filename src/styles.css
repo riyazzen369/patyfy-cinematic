@@ -828,7 +828,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 }
 .drop {
   position: absolute;
-  inset: calc(var(--header) + 2rem) 0 5rem;
+  inset: calc(var(--header) + 2rem) 0 6.4rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1040,6 +1040,9 @@ html.is-locked .showcase:not(.is-active) {
 
 
 .drop__img--cup { width: min(62vw, 18rem); }
+/* The official cutouts sit left of centre inside their canvas; shift the picture, not the card. */
+.drop__img--milo { translate: 5% 0; }
+.drop__img--iced { translate: 12% 0; }
 .drop__frame {
   margin: 0;
   width: min(82vw, 22rem);

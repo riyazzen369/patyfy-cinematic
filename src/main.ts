@@ -225,7 +225,7 @@ function initMotion() {
   }
 
   const FILM_COUNT = 33;
-  const FILM_DURATION = 5.5;
+  const FILM_DURATION = 7;
   const FILM_BEATS = [0, 5, 10, 15, 20, 25, 30];
   const playDuration = FILM_DURATION;
   const shots = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-shot]")) : [];
@@ -465,10 +465,10 @@ function initMotion() {
       tl.fromTo(
         smoke,
         { opacity: 0.14, x: 0, y: 0 },
-        { opacity: 0.34, x: 8, y: -22, duration: 2.3, ease: "sine.inOut" },
+        { opacity: 0.34, x: 8, y: -22, duration: playDuration * 0.42, ease: "sine.inOut" },
         0,
       );
-      tl.to(smoke, { opacity: 0.08, x: 14, y: -40, duration: 3.2, ease: "sine.inOut" }, 2.3);
+      tl.to(smoke, { opacity: 0.08, x: 14, y: -40, duration: playDuration * 0.58, ease: "sine.inOut" }, playDuration * 0.42);
     }
     return tl;
   }
