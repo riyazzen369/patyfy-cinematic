@@ -3,6 +3,7 @@ import { mkdirSync, copyFileSync } from "node:fs";
 
 const KEY9 = "/workspace/outputs/patyfy/key9";
 const KEY10 = "/workspace/outputs/patyfy/key10";
+const KEY11 = "/workspace/outputs/patyfy/key11";
 
 type LineupAPI = {
   go: (i: number, immediate?: boolean) => void;
@@ -86,7 +87,7 @@ test("key9: centred plate stop, mid-make, and two lineup bounce-drops", async ({
   await page.waitForTimeout(300);
 
   await page.evaluate(() => {
-    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(4, 1);
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(2, 1);
   });
   await page.waitForFunction(() => {
     const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
@@ -168,7 +169,7 @@ test("key10: hero, centred mid-make, plate stop, lineup, and visit", async ({ pa
   await page.screenshot({ path: `${KEY10}/01-hero-slide-down.png`, animations: "allow" });
 
   await page.evaluate(() => {
-    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(4, 1);
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(2, 1);
   });
   await page.waitForFunction(() => {
     const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
@@ -200,4 +201,52 @@ test("key10: hero, centred mid-make, plate stop, lineup, and visit", async ({ pa
   await expect(page.getByText(/salai rd ext, trichy/i)).toBeVisible();
   await expect(page.getByText(/5 pm/i)).toBeVisible();
   await page.screenshot({ path: `${KEY10}/05-visit.png`, animations: "allow" });
+});
+
+test("key11: hero, two centred mid-make frames, plate stop, and lineup", async ({ page }, info) => {
+  test.skip(info.project.name !== "android-390", "key11 stills are the 390x844 phone frame");
+  test.setTimeout(60_000);
+  mkdirSync(KEY11, { recursive: true });
+  await page.goto("./");
+  await page.locator(".hero__logo").waitFor({ state: "visible" });
+  await page.waitForTimeout(350);
+  await expect(page.getByText(/slide down to cook/i)).toBeVisible();
+  await page.screenshot({ path: `${KEY11}/01-hero-slide-down.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(2, 1);
+  });
+  await page.waitForFunction(() => {
+    const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
+    return copies[2] ? Number(getComputedStyle(copies[2]).opacity) > 0.7 : false;
+  }, { timeout: 5_000 });
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("heading", { name: /the smash/i })).toBeVisible();
+  await page.screenshot({ path: `${KEY11}/02-centred-smash.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(5, 1);
+  });
+  await page.waitForFunction(() => {
+    const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
+    return copies[5] ? Number(getComputedStyle(copies[5]).opacity) > 0.7 : false;
+  }, { timeout: 5_000 });
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("heading", { name: /the stack/i })).toBeVisible();
+  await page.screenshot({ path: `${KEY11}/03-centred-stack.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __holdPlate: () => void }).__holdPlate();
+  });
+  await page.waitForFunction(() => (window as unknown as { __plateHeld: () => boolean }).__plateHeld(), { timeout: 5_000 });
+  await page.waitForTimeout(280);
+  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+  await page.screenshot({ path: `${KEY11}/04-centred-plate-stop.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __enterLineup: (i?: number, imm?: boolean) => void }).__enterLineup(2, false);
+  });
+  await page.waitForTimeout(2300);
+  await expect(page.getByRole("heading", { name: /nashville chicken/i })).toBeVisible();
+  await page.screenshot({ path: `${KEY11}/05-lineup-nashville.png`, animations: "allow" });
 });

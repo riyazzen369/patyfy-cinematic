@@ -168,13 +168,13 @@ if (reduced) {
 function initMotion() {
   const touchy = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   const lenis = new Lenis({
-    lerp: touchy ? 0.12 : 0.08,
+    lerp: touchy ? 0.1 : 0.08,
     syncTouch: touchy,
-    syncTouchLerp: 0.14,
-    touchInertiaExponent: 1.35,
-    touchMultiplier: 1,
+    syncTouchLerp: 0.12,
+    touchInertiaExponent: 1.25,
+    touchMultiplier: touchy ? 1.4 : 1,
     smoothWheel: true,
-    wheelMultiplier: 0.85,
+    wheelMultiplier: 1.05,
     autoRaf: false,
     anchors: true,
   });
@@ -280,22 +280,23 @@ function initMotion() {
     gsap.set(copies, { opacity: 0, y: 22 });
     if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
     const kbs = shots.map((s) => s.querySelector<HTMLElement>(".make__kb") ?? s);
-    kbs.forEach((kb, i) => {
-      if (i % 2 === 0) gsap.set(kb, { scale: 1.08, x: 0, y: 0 });
-      else gsap.set(kb, { scale: 1.04, x: 6, y: 0 });
+    kbs.forEach((kb) => {
+      gsap.set(kb, { scale: 1.08, x: 0, y: 0 });
     });
 
     const n = shots.length;
     const beat = 1;
-    const fade = 0.52;
-    const hold = 0.9;
-    const makeSpan = () => window.innerHeight * (n + hold);
+    const fade = 0.42;
+    const hold = 0.4;
+    // First-build used n viewport heights for 7 stills (800vh section).
+    // Compress further so one or two natural swipes run the whole make.
+    const makeSpan = () => window.innerHeight * 3.8;
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: make,
         start: "top top",
         end: () => "+=" + makeSpan(),
-        scrub: 1.2,
+        scrub: 0.55,
         onUpdate: (self) => {
           markLiveShots(self.progress);
           if (self.progress >= 0.7) {
@@ -318,10 +319,8 @@ function initMotion() {
       if (kb) {
         if (i === n - 1) {
           tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.03, x: 0, y: 0, ease: "none", duration: beat + hold }, t0);
-        } else if (i % 2 === 0) {
-          tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.02, x: 0, y: 0, ease: "none", duration: beat }, t0);
         } else {
-          tl.fromTo(kb, { scale: 1.04, x: 6, y: 0 }, { scale: 1.1, x: -5, y: 0, ease: "none", duration: beat }, t0);
+          tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.02, x: 0, y: 0, ease: "none", duration: beat }, t0);
         }
       }
       const beatIndex = Number(shots[i].dataset.beat ?? Math.floor(i / 2));
@@ -352,7 +351,7 @@ function initMotion() {
     makeST = tl.scrollTrigger ?? undefined;
 
     if (smoke) {
-      const smokeLevels = [0.14, 0.18, 0.24, 0.28, 0.32, 0.34, 0.28, 0.24, 0.2, 0.18, 0.12, 0.1, 0.08, 0.06];
+      const smokeLevels = [0.14, 0.2, 0.28, 0.32, 0.28, 0.18, 0.08];
       smokeLevels.forEach((op, i) => {
         if (i < n) tl.to(smoke, { opacity: op, duration: beat, ease: "none" }, i * beat);
       });
@@ -365,7 +364,7 @@ function initMotion() {
           trigger: make,
           start: "top top",
           end: () => "+=" + makeSpan(),
-          scrub: 1.2,
+          scrub: 0.55,
         },
       });
     }
@@ -947,9 +946,9 @@ function initMotion() {
   win.__seekHero = (p, immediate = true) => seekST(heroST, p, immediate);
   win.__seekMakeShot = (index, phase = 1) => {
     if (!makeST) return;
-    const fade = 0.52;
+    const fade = 0.42;
     const n = document.querySelectorAll("[data-make] [data-shot]").length;
-    const hold = 0.9;
+    const hold = 0.4;
     const t = index <= 0 ? 0 : (phase <= 0 ? index : index + Math.min(1, phase) * fade);
     const dur = n + hold;
     seekST(makeST, Math.max(0, Math.min(1, t / dur)), true);

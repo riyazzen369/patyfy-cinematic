@@ -40,7 +40,7 @@ test("hero shows slide-down-to-cook; logo stays; scroll does not autoplay", asyn
   expect(Math.abs(p1 - p0)).toBeLessThan(0.02);
 
   await page.evaluate(() => {
-    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(4, 1);
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(2, 1);
   });
   await page.waitForFunction(() => {
     const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
@@ -69,7 +69,7 @@ test("lineup has six items and no Halal", async ({ page }, info) => {
   await expect(page.getByRole("heading", { name: /^churros$/i })).toHaveCount(1);
 });
 
-test("native scroll is unlocked and fourteen coverage stills are in the make", async ({ page }, info) => {
+test("native scroll is unlocked and seven master stills are in the make", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile");
   await page.goto("./");
   const meta = await page.evaluate(() => {
@@ -82,7 +82,7 @@ test("native scroll is unlocked and fourteen coverage stills are in the make", a
       touchAction: getComputedStyle(document.body).touchAction,
     };
   });
-  expect(meta.shots).toBe(14);
+  expect(meta.shots).toBe(7);
   expect(meta.locked).toBe(false);
   expect(meta.overflow).not.toBe("hidden");
   expect(meta.touchAction).not.toBe("none");
