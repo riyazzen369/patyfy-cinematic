@@ -580,6 +580,18 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   position: absolute;
   inset: 0;
 }
+.make__film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  z-index: 1;
+  pointer-events: none;
+  background: #000;
+}
+.make.is-filming .make__film { display: block; }
+.make.is-filming .make__shot { opacity: 0 !important; visibility: hidden; }
 .make__shot {
   position: absolute;
   inset: 0;
@@ -1144,6 +1156,21 @@ html.is-locked .showcase:not(.is-active) {
   .drop__img--tall, .drop__img--cup { width: min(28vw, 14rem); }
   .showcase__kicker { top: calc(var(--header) + 0.35rem + env(safe-area-inset-top, 0px)); }
   .story, .visit { padding-block: 3rem; }
+}
+
+.make.is-filming .make__smoke-img--a {
+  animation: film-smoke-a 5.5s linear both;
+}
+.make.is-filming .make__smoke-img--b {
+  animation: film-smoke-b 5.5s linear both;
+}
+@keyframes film-smoke-a {
+  from { transform: translate3d(0, 4%, 0) scale(1.1); }
+  to { transform: translate3d(3%, -6%, 0) scale(1.16); }
+}
+@keyframes film-smoke-b {
+  from { transform: translate3d(0, 6%, 0) scale(1.15); }
+  to { transform: translate3d(-3%, -8%, 0) scale(1.2); }
 }
 
 @media (prefers-reduced-motion: reduce) {

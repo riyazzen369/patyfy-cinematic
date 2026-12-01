@@ -224,27 +224,15 @@ function initMotion() {
     }
   }
 
-  const BEAT = 0.55;
-  const FADE = 0.28;
-  const SETTLE = 0.35;
+  const FILM_COUNT = 33;
+  const FILM_DURATION = 5.5;
+  const FILM_BEATS = [0, 5, 10, 15, 20, 25, 30];
+  const playDuration = FILM_DURATION;
   const shots = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-shot]")) : [];
   const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
   const smoke = make?.querySelector<HTMLElement>("[data-make-smoke], .make__smoke") ?? null;
   const kbs = shots.map((s) => s.querySelector<HTMLElement>(".make__kb") ?? s);
-  const nShots = shots.length;
-  const playDuration = nShots > 0 ? (nShots - 1) * BEAT + FADE + SETTLE : 0;
-
-  // Subtle push-ins and drifts, in the spirit of the reference reel's camera.
-  const kbMoves = [
-    { from: { scale: 1.02, x: 0, y: 6 }, to: { scale: 1.09, x: 0, y: 0 } },
-    { from: { scale: 1.08, x: 0, y: -14 }, to: { scale: 1.02, x: 0, y: 8 } },
-    { from: { scale: 1.1, x: 0, y: 4 }, to: { scale: 1.03, x: 0, y: 0 } },
-    { from: { scale: 1.03, x: 0, y: 0 }, to: { scale: 1.09, x: 0, y: -4 } },
-    { from: { scale: 1.07, x: 0, y: 4 }, to: { scale: 1.02, x: 0, y: 0 } },
-    { from: { scale: 1.02, x: 0, y: 6 }, to: { scale: 1.09, x: 0, y: 0 } },
-    { from: { scale: 1.07, x: 0, y: 0 }, to: { scale: 1.02, x: 0, y: 0 } },
-  ];
-  const smokeLevels = [0.14, 0.2, 0.3, 0.34, 0.26, 0.16, 0.07];
+  const smokeLevels = [0.14, 0.2, 0.3, 0.34, 0.26, 0.16, 0.08];
 
   let makeTl: gsap.core.Timeline | null = null;
   let makePlaying = false;
@@ -252,6 +240,94 @@ function initMotion() {
   let makeReady = false;
   let makeProgress = 0;
   let preloadPromise: Promise<void> = Promise.resolve();
+
+  const filmCanvas = make?.querySelector<HTMLCanvasElement>("[data-make-film]") ?? null;
+  const filmCtx = filmCanvas?.getContext("2d", { alpha: false, desynchronized: true }) ?? null;
+  let filmBitmaps: ImageBitmap[] = [];
+  function filmEase(t: number) {
+    const x = Math.max(0, Math.min(1, t));
+    // Mostly linear so beats never stall, with a soft landing on the plate.
+    const land = x * x * (3 - 2 * x);
+    return x * 0.82 + land * 0.18;
+  }
+
+  function filmWidth() {
+    const need = Math.min(window.devicePixelRatio || 1, 2) * Math.max(window.innerWidth, 360);
+    return need >= 960 ? 1080 : 720;
+  }
+
+  function canAvif(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = "./images/make/seq/f_00-720.avif";
+    });
+  }
+
+  function sizeFilmCanvas() {
+    if (!filmCanvas) return { w: 0, h: 0, dpr: 1 };
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = filmCanvas.clientWidth || window.innerWidth;
+    const cssH = filmCanvas.clientHeight || window.innerHeight;
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
+    if (filmCanvas.width !== w || filmCanvas.height !== h) {
+      filmCanvas.width = w;
+      filmCanvas.height = h;
+    }
+    return { w, h, dpr };
+  }
+
+  function coverDraw(bmp: ImageBitmap, alpha: number, scale: number) {
+    if (!filmCtx || alpha <= 0) return;
+    const w = filmCanvas!.width;
+    const h = filmCanvas!.height;
+    const r = Math.max(w / bmp.width, h / bmp.height) * scale;
+    const dw = bmp.width * r;
+    const dh = bmp.height * r;
+    const x = (w - dw) * 0.5;
+    const y = (h - dh) * 0.48;
+    filmCtx.globalAlpha = alpha;
+    filmCtx.drawImage(bmp, x, y, dw, dh);
+  }
+
+  function renderFilm(p: number) {
+    if (!filmCtx || !filmCanvas || filmBitmaps.length === 0) return;
+    sizeFilmCanvas();
+    const n = filmBitmaps.length;
+    const e = filmEase(p);
+    const f = Math.min(n - 1, Math.max(0, e * (n - 1)));
+    const i = Math.min(n - 1, Math.floor(f));
+    const frac = f - i;
+    const blend = frac * frac * (3 - 2 * frac);
+    // One unbroken push-in across the whole make; ease back slightly as the plate lands.
+    const scale = p >= 0.92 ? 1.07 - (p - 0.92) * (0.04 / 0.08) : 1.02 + 0.05 * e;
+    filmCtx.setTransform(1, 0, 0, 1, 0, 0);
+    filmCtx.globalAlpha = 1;
+    filmCtx.fillStyle = "#000";
+    filmCtx.fillRect(0, 0, filmCanvas.width, filmCanvas.height);
+    coverDraw(filmBitmaps[i], 1, scale);
+    if (i + 1 < n && blend > 0.002) coverDraw(filmBitmaps[i + 1], blend, scale);
+    filmCtx.globalAlpha = 1;
+  }
+
+  function captionTimeline(tl: gsap.core.Timeline) {
+    const n = Math.max(copies.length, 1);
+    copies.forEach((copy, i) => {
+      const start = (FILM_BEATS[i] ?? 0) / (FILM_COUNT - 1) * FILM_DURATION;
+      const next = i < n - 1 ? (FILM_BEATS[i + 1] ?? FILM_COUNT - 1) / (FILM_COUNT - 1) * FILM_DURATION : FILM_DURATION;
+      const fade = 0.38;
+      if (i === 0) {
+        tl.set(copy, { opacity: 1, y: 0 }, 0);
+      } else {
+        tl.fromTo(copy, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: fade, ease: "power2.out" }, Math.max(0, start - fade * 0.35));
+      }
+      if (i < n - 1) {
+        tl.to(copy, { opacity: 0, y: -8, duration: fade, ease: "power2.in" }, next - fade * 0.55);
+      }
+    });
+  }
 
   function warmShot(i: number) {
     if (i < 0 || i >= shots.length) return;
@@ -271,21 +347,48 @@ function initMotion() {
     makeTl?.kill();
     makeTl = null;
     makeProgress = 0;
+    make?.classList.remove("is-filming");
     gsap.set(shots, { opacity: 0, y: 0, zIndex: 0 });
     gsap.set(copies, { opacity: 0, y: 18 });
-    kbs.forEach((kb, i) => {
-      const move = kbMoves[i] ?? kbMoves[0];
-      gsap.set(kb, { scale: move.from.scale, x: move.from.x, y: move.from.y });
-    });
+    kbs.forEach((kb) => gsap.set(kb, { scale: 1, x: 0, y: 0 }));
     if (showFirst && shots[0]) {
       gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
       if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
     }
     if (smoke) gsap.set(smoke, { opacity: smokeLevels[0] ?? 0.14, x: 0, y: 0 });
     markLiveShots(0);
+    if (filmBitmaps.length) renderFilm(0);
   }
 
   async function decodeShots() {
+    const ext = (await canAvif()) ? "avif" : "webp";
+    const w = filmWidth();
+    const loaded = await Promise.all(
+      Array.from({ length: FILM_COUNT }, async (_, i) => {
+        const src = `./images/make/seq/f_${String(i).padStart(2, "0")}-${w}.${ext}`;
+        const img = new Image();
+        img.decoding = "async";
+        img.src = src;
+        try {
+          if (typeof img.decode === "function") await img.decode();
+          else {
+            await new Promise<void>((resolve, reject) => {
+              img.onload = () => resolve();
+              img.onerror = () => reject(new Error(src));
+            });
+          }
+        } catch {
+          return null;
+        }
+        try {
+          return await createImageBitmap(img);
+        } catch {
+          return null;
+        }
+      }),
+    );
+    filmBitmaps = loaded.filter((b): b is ImageBitmap => !!b);
+    // Also warm the seven masters used for reduced-motion / fallback seeks.
     const imgs = shots
       .map((s) => s.querySelector("img"))
       .filter((img): img is HTMLImageElement => !!img);
@@ -302,11 +405,12 @@ function initMotion() {
         try {
           if (typeof img.decode === "function") await img.decode();
         } catch {
-          /* already in cache or decode failed; paint anyway */
+          /* paint anyway */
         }
       }),
     );
-    makeReady = true;
+    makeReady = filmBitmaps.length >= Math.min(8, FILM_COUNT) || imgs.length > 0;
+    if (filmBitmaps.length) renderFilm(0);
   }
 
   if (make) {
@@ -322,70 +426,54 @@ function initMotion() {
     const tl = gsap.timeline({
       paused: true,
       onUpdate: () => {
-        makeProgress = playDuration ? tl.time() / playDuration : 1;
+        const t = tl.time();
+        const p = playDuration ? Math.min(1, t / playDuration) : 1;
+        makeProgress = p;
+        make?.classList.add("is-filming");
+        renderFilm(p);
       },
     });
-    for (let i = 0; i < nShots; i++) {
-      const t0 = i * BEAT;
-      const kb = kbs[i];
-      const move = kbMoves[i] ?? kbMoves[0];
-      const beatDur = i === nShots - 1 ? BEAT + FADE + SETTLE : BEAT + FADE * 0.25;
-      if (kb) {
-        tl.fromTo(kb, { ...move.from }, { ...move.to, ease: "power1.inOut", duration: beatDur }, t0);
-      }
-      if (i === 0) {
-        tl.set(shots[0], { opacity: 1, y: 0, zIndex: 1 }, 0);
-        if (copies[0]) tl.set(copies[0], { opacity: 1, y: 0 }, 0);
-        tl.call(() => markLiveShots(0), undefined, 0);
-      } else {
-        const fade = i === 2 ? 0.16 : FADE;
-        tl.set(shots[i], { zIndex: i + 1 }, t0);
-        tl.fromTo(
-          shots[i],
-          { opacity: 0 },
-          { opacity: 1, duration: fade, ease: "power2.inOut" },
-          t0,
-        );
-        tl.to(shots[i - 1], { opacity: 0, duration: fade, ease: "power2.inOut" }, t0);
-        if (copies[i] && copies[i - 1]) {
-          tl.fromTo(copies[i], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: fade, ease: "power2.out" }, t0);
-          tl.to(copies[i - 1], { opacity: 0, y: -12, duration: fade * 0.85, ease: "power2.in" }, t0);
-        }
-        tl.call(() => markLiveShots(i), undefined, t0);
-      }
-      if (smoke && smokeLevels[i] != null) {
-        tl.to(smoke, { opacity: smokeLevels[i], duration: BEAT, ease: "none" }, t0);
-      }
-    }
+    tl.to({}, { duration: playDuration, ease: "none" }, 0);
+    captionTimeline(tl);
     if (smoke) {
-      tl.to(smoke, { y: -36, x: 12, duration: playDuration, ease: "none" }, 0);
+      tl.fromTo(
+        smoke,
+        { opacity: 0.14, x: 0, y: 0 },
+        { opacity: 0.34, x: 8, y: -22, duration: 2.3, ease: "sine.inOut" },
+        0,
+      );
+      tl.to(smoke, { opacity: 0.08, x: 14, y: -40, duration: 3.2, ease: "sine.inOut" }, 2.3);
     }
-    tl.to({}, { duration: SETTLE }, (nShots - 1) * BEAT + FADE);
     return tl;
   }
 
   function showMakeShot(index: number) {
-    const i = Math.max(0, Math.min(nShots - 1, index));
+    const i = Math.max(0, Math.min(Math.max(shots.length, 1) - 1, index));
     makeTl?.kill();
     makeTl = null;
     makePlaying = false;
-    shots.forEach((shot, s) => {
-      gsap.set(shot, { opacity: s === i ? 1 : 0, y: 0, zIndex: s === i ? 2 : 0 });
-    });
+    const frame = FILM_BEATS[i] ?? 0;
+    const p = i >= (shots.length - 1) ? 1 : frame / Math.max(1, FILM_COUNT - 1);
+    makeProgress = p;
+    if (filmBitmaps.length) {
+      make?.classList.add("is-filming");
+      renderFilm(p);
+    } else {
+      make?.classList.remove("is-filming");
+      shots.forEach((shot, s) => {
+        gsap.set(shot, { opacity: s === i ? 1 : 0, y: 0, zIndex: s === i ? 2 : 0 });
+      });
+    }
     copies.forEach((copy, s) => {
       gsap.set(copy, { opacity: s === i ? 1 : 0, y: 0 });
     });
-    kbs.forEach((kb, s) => {
-      const move = kbMoves[s] ?? kbMoves[0];
-      const at = s === i ? move.to : move.from;
-      gsap.set(kb, { scale: at.scale, x: at.x, y: at.y });
-    });
+    kbs.forEach((kb) => gsap.set(kb, { scale: 1, x: 0, y: 0 }));
     if (smoke) gsap.set(smoke, { opacity: smokeLevels[i] ?? 0.1, x: 0, y: 0 });
     markLiveShots(i);
-    makeProgress = nShots <= 1 ? 1 : i / (nShots - 1);
-    if (i === nShots - 1) {
+    if (i === shots.length - 1) {
       makeDone = true;
       makeProgress = 1;
+      if (filmBitmaps.length) renderFilm(1);
     }
   }
 
@@ -472,7 +560,7 @@ function initMotion() {
     makeDone = true;
     makeProgress = 1;
     make?.classList.remove("is-playing");
-    showMakeShot(nShots - 1);
+    showMakeShot(shots.length - 1);
     holdPlate();
   }
 
@@ -487,7 +575,7 @@ function initMotion() {
     plateReleased = false;
     mode = "make";
     make?.classList.remove("is-playing");
-    showMakeShot(nShots - 1);
+    showMakeShot(shots.length - 1);
     captureMakeAnchor();
     setStage(make);
     setLocked(true);
@@ -510,7 +598,7 @@ function initMotion() {
     plateHeld = false;
     plateArmed = false;
     plateReleased = false;
-    make?.classList.remove("is-playing");
+    make?.classList.remove("is-playing", "is-filming");
     resetVisuals(true);
   }
 
@@ -541,7 +629,7 @@ function initMotion() {
     plateHeld = false;
     plateArmed = false;
     mode = "make";
-    make?.classList.add("is-playing");
+    make?.classList.add("is-playing", "is-filming");
     captureMakeAnchor();
     setStage(make);
     setLocked(true);
@@ -550,6 +638,8 @@ function initMotion() {
     if (!makeReady) await preloadPromise;
     if (!makePlaying || mode !== "make") return;
     resetVisuals(true);
+    make?.classList.add("is-playing", "is-filming");
+    renderFilm(0);
     makeTl = buildMakeTimeline();
     makeTl.eventCallback("onComplete", finishMake);
     makeTl.play(0);
@@ -723,7 +813,7 @@ function initMotion() {
     plateReleased = false;
     makeDone = true;
     makePlaying = false;
-    showMakeShot(nShots - 1);
+    showMakeShot(shots.length - 1);
     captureMakeAnchor();
     setStage(make);
     setLocked(true);
@@ -1039,6 +1129,7 @@ function initMotion() {
     __makePlaying?: () => boolean;
     __makeDone?: () => boolean;
     __makeDuration?: number;
+    __makeFrames?: () => number;
   };
   win.__lenis = lenis;
   win.__makeST = { get progress() { return makeProgress; } };
@@ -1054,7 +1145,7 @@ function initMotion() {
     plateReleased = false;
     makeDone = false;
     makePlaying = false;
-    const idx = Math.round(clamped * Math.max(0, nShots - 1));
+    const idx = Math.round(clamped * Math.max(0, shots.length - 1));
     showMakeShot(idx);
     openMakeStage();
   };
@@ -1065,7 +1156,7 @@ function initMotion() {
     plateReleased = false;
     makePlaying = false;
     showMakeShot(index);
-    if (index >= nShots - 1) holdPlate();
+    if (index >= shots.length - 1) holdPlate();
     else {
       makeDone = false;
       plateHeld = false;
@@ -1079,6 +1170,7 @@ function initMotion() {
   win.__makePlaying = () => makePlaying;
   win.__makeDone = () => makeDone;
   win.__makeDuration = playDuration;
+  win.__makeFrames = () => filmBitmaps.length || FILM_COUNT;
   win.__enterLineup = (i = 0, immediate = false) => enterLineup(i, immediate);
   win.__goRest = () => goRest();
   win.__goVisit = () => {

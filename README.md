@@ -2,7 +2,7 @@
 
 Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. After the logo intro, a single touch, swipe, wheel or key plays the making sequence by itself — a short cinematic stills movie, not a scroll-scrubbed or playable video.
 
-The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays seven photoreal stills with quick cuts and crossfades, push-in Ken Burns, and steam, paced like a compressed cut of the reference reel.
+The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays a 33-frame canvas sequence — seven photoreal beats with in-between push-ins and optical-flow blends, continuous camera, steam, and no stops between shots.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 
@@ -12,7 +12,7 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-Seven master stills play automatically in one viewport theatre — Hold, Drop, Smash, Sear, Melt, Stack, Plate. They are preloaded and decoded before play can start, then run in about 3.9 seconds (0.55 s per beat, overlapping crossfades, no scrub bar or player UI). Scroll is locked while it plays. It rests on the plated, centred Double Smash; the next swipe opens the product lineup. Scrolling back to the top resets the movie so it can play again. Stills are served as responsive AVIF and WebP (720/1080/1440). `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
+After the logo, one gesture autoplays a 33-frame cinematic make (the seven master beats plus mild centred push-ins and optical-flow/dissolve bridges) on a canvas flipbook. Frames are preloaded and decoded first, then drawn at display refresh with overlapping blends and one unbroken push-in, so the motion reads as continuous film rather than a slideshow. The sequence lasts 5.5 seconds, has no scrub bar or player UI, and locks scroll until it rests on the plated, centred Double Smash. The next swipe opens the product lineup. Scrolling back to the top resets the movie so it can play again. Sequence frames are AVIF and WebP at 720 and 1080 wide. `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
 
 The lineup is snap-paged, not scroll-scrubbed: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Each swipe advances exactly one product, which drops in alternately from the right or left with a ~1.9 s damped spring. Swipe back works. A counter and dots sit at the bottom. There is no Halal item.
 

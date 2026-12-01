@@ -1,0 +1,252 @@
+{
+  "count": 33,
+  "duration": 5.5,
+  "width": 1080,
+  "height": 1936,
+  "sizes": [
+    720,
+    1080
+  ],
+  "frames": [
+    {
+      "i": 0,
+      "beat": 0,
+      "kind": "shot",
+      "zoom": 1.0,
+      "file": "f_00.png"
+    },
+    {
+      "i": 1,
+      "beat": 0,
+      "kind": "shot",
+      "zoom": 1.04,
+      "file": "f_01.png"
+    },
+    {
+      "i": 2,
+      "beat": 0,
+      "kind": "shot",
+      "zoom": 1.08,
+      "file": "f_02.png"
+    },
+    {
+      "i": 3,
+      "beat": 0,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_03.png"
+    },
+    {
+      "i": 4,
+      "beat": 1,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_04.png"
+    },
+    {
+      "i": 5,
+      "beat": 1,
+      "kind": "shot",
+      "zoom": 1.02,
+      "file": "f_05.png"
+    },
+    {
+      "i": 6,
+      "beat": 1,
+      "kind": "shot",
+      "zoom": 1.06,
+      "file": "f_06.png"
+    },
+    {
+      "i": 7,
+      "beat": 1,
+      "kind": "shot",
+      "zoom": 1.1,
+      "file": "f_07.png"
+    },
+    {
+      "i": 8,
+      "beat": 1,
+      "kind": "bridge-flow",
+      "zoom": null,
+      "file": "f_08.png"
+    },
+    {
+      "i": 9,
+      "beat": 2,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_09.png"
+    },
+    {
+      "i": 10,
+      "beat": 2,
+      "kind": "shot",
+      "zoom": 1.02,
+      "file": "f_10.png"
+    },
+    {
+      "i": 11,
+      "beat": 2,
+      "kind": "shot",
+      "zoom": 1.07,
+      "file": "f_11.png"
+    },
+    {
+      "i": 12,
+      "beat": 2,
+      "kind": "shot",
+      "zoom": 1.1,
+      "file": "f_12.png"
+    },
+    {
+      "i": 13,
+      "beat": 2,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_13.png"
+    },
+    {
+      "i": 14,
+      "beat": 3,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_14.png"
+    },
+    {
+      "i": 15,
+      "beat": 3,
+      "kind": "shot",
+      "zoom": 1.02,
+      "file": "f_15.png"
+    },
+    {
+      "i": 16,
+      "beat": 3,
+      "kind": "shot",
+      "zoom": 1.06,
+      "file": "f_16.png"
+    },
+    {
+      "i": 17,
+      "beat": 3,
+      "kind": "shot",
+      "zoom": 1.1,
+      "file": "f_17.png"
+    },
+    {
+      "i": 18,
+      "beat": 3,
+      "kind": "bridge-flow",
+      "zoom": null,
+      "file": "f_18.png"
+    },
+    {
+      "i": 19,
+      "beat": 4,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_19.png"
+    },
+    {
+      "i": 20,
+      "beat": 4,
+      "kind": "shot",
+      "zoom": 1.02,
+      "file": "f_20.png"
+    },
+    {
+      "i": 21,
+      "beat": 4,
+      "kind": "shot",
+      "zoom": 1.06,
+      "file": "f_21.png"
+    },
+    {
+      "i": 22,
+      "beat": 4,
+      "kind": "shot",
+      "zoom": 1.09,
+      "file": "f_22.png"
+    },
+    {
+      "i": 23,
+      "beat": 4,
+      "kind": "bridge-flow",
+      "zoom": null,
+      "file": "f_23.png"
+    },
+    {
+      "i": 24,
+      "beat": 5,
+      "kind": "bridge-flow",
+      "zoom": null,
+      "file": "f_24.png"
+    },
+    {
+      "i": 25,
+      "beat": 5,
+      "kind": "shot",
+      "zoom": 1.0,
+      "file": "f_25.png"
+    },
+    {
+      "i": 26,
+      "beat": 5,
+      "kind": "shot",
+      "zoom": 1.04,
+      "file": "f_26.png"
+    },
+    {
+      "i": 27,
+      "beat": 5,
+      "kind": "shot",
+      "zoom": 1.08,
+      "file": "f_27.png"
+    },
+    {
+      "i": 28,
+      "beat": 5,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_28.png"
+    },
+    {
+      "i": 29,
+      "beat": 6,
+      "kind": "bridge-dissolve",
+      "zoom": null,
+      "file": "f_29.png"
+    },
+    {
+      "i": 30,
+      "beat": 6,
+      "kind": "shot",
+      "zoom": 1.0,
+      "file": "f_30.png"
+    },
+    {
+      "i": 31,
+      "beat": 6,
+      "kind": "shot",
+      "zoom": 1.03,
+      "file": "f_31.png"
+    },
+    {
+      "i": 32,
+      "beat": 6,
+      "kind": "shot",
+      "zoom": 1.05,
+      "file": "f_32.png"
+    }
+  ],
+  "beats": [
+    "01-hold",
+    "02-drop",
+    "03-smash",
+    "04-sear",
+    "05-melt",
+    "06-stack",
+    "07-plate"
+  ]
+}
