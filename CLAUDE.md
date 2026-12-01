@@ -75,7 +75,7 @@ The important interaction test is in `tests/touch.spec.ts`: one Android swipe st
 
 Useful `window` hooks (set in `src/main.ts`, for tests and debugging):
 
-- `__makeReady()`, `__playMake()`, `__makePlaying()`, `__makeDone()`, `__makeDuration` (7.9), `__makeFrames()` (37)
+- `__makeReady()`, `__playMake()`, `__makePlaying()`, `__makeDone()`, `__makeDuration` (7.9), `__makeFrames()` (8 key stills on WebGL, 37 baked frames on the 2D fallback), `__filmAt(t)` (debug: draw film second `t`; call `__holdPlate()` first)
 - `__holdPlate()`, `__plateHeld()`, `__seekMakeShot(index)`, `__chapter()`
 - `__enterLineup(i?, immediate?)`, `__lineup` `{ go, index, count, busy }`
 - `__goVisit()`, `__goRest()`, `__lenis`
@@ -146,8 +146,8 @@ Scroll is **locked** while it plays (`lenis.stop()`, `is-locked`, `is-filming`).
 - Intra-shot: three mild centred push-ins per beat (LANCZOS, focal point 50% / 48%). Plate zooms stay small (1.00–1.05) so the burger stays fully legible.
 - Inter-shot: two DIS optical-flow blends, falling back to a soft dissolve if the warp smears. Stored as `public/images/make/seq/f_00` … `f_32`.
 - Beat starts in the sequence: `FILM_BEATS = [0, 5, 14, 19, 24, 29, 34]` (last stills are 34–36, the plated burger).
-- Playback is a **canvas flipbook** (`[data-make-film]`): eased time maps across 32 steps; adjacent frames always crossfade (smoothstep); one unbroken push-in from scale ~1.02 to ~1.07, easing back slightly as the plate lands. Smoke opacity and drift carry across the whole 5.5 s. Captions fade with each beat (~0.38 s overlaps).
-- **Real-time renderer (`src/filmgl.ts`):** the film is drawn with WebGL (single full-screen shader + GPU point-sprite particles). It adds handheld camera drift, depth-style parallax (centre-weighted, no depth model), impact shake and flash at the press, heat shimmer, bloom, flicker, grain, and live steam / embers / sparks. Moments are keyed to frame positions in `MOMENTS` (ball lands f10, press f15, sear f19, stack f29). Steam thins out at the plate so the burger stays fully legible. If WebGL is unavailable, `main.ts` falls back to the plain 2D canvas path. Zero downloads: code only.
+- Playback is a **real-time WebGL film** (`[data-make-film]`, `src/filmgl.ts`) built from **8 key stills** (`KEY_FRAMES` = f_00, f_05, f_09 raw ball, f_14, f_19, f_24, f_29, f_34 at 1080). Each still gets a slow continuous push-in/pan drawn live in the shader (no stepped crossfades between baked zoom levels). Between stills there is a 0.5 s **zoom-through transition**: the old shot pushes in with radial motion blur while the new one settles in through a smoke-shaped dissolve. Timing lives in `KEY_STARTS` / `TRANSITION` / `FILM_SECONDS` (7.9 s); captions follow `CAPTION_STARTS`. All textures are uploaded to the GPU before play (nothing uploads mid-film), the canvas size is cached (no per-frame layout reads), and render resolution drops automatically if frames run slow. The 37 baked frames are loaded only by the plain-2D fallback (no WebGL).
+- **Live effects:** handheld drift, depth-style parallax (centre-weighted, no depth model), impact shake + flash at the press, heat shimmer, bloom, flicker, grain, and live steam / embers / sparks (GPU point sprites). Moments are timed in `MOMENTS` (ball lands 2.15 s, press 3.25 s, sear 4.35 s, stack 6.3 s). Steam thins out at the plate so the burger stays fully legible. Zero downloads: code only. DOM smoke/ember layers are hidden when GL is active (`.make.is-gl`).
 - `prefers-reduced-motion`: no film; the seven masters stack statically.
 
 The seven `<figure data-shot>` masters remain in the DOM for reduced motion, fallback, and `__seekMakeShot`.

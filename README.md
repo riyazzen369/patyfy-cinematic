@@ -2,7 +2,7 @@
 
 Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. After the logo intro, a single touch, swipe, wheel or key plays the making sequence by itself — a short cinematic stills movie, not a scroll-scrubbed or playable video.
 
-The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays a 37-frame canvas sequence — seven photoreal beats with in-between push-ins and optical-flow blends, continuous camera, steam, and no stops between shots.
+The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays a real-time WebGL film (8 key stills with live camera moves, zoom-through transitions, steam and sparks) — seven photoreal beats with in-between push-ins and optical-flow blends, continuous camera, steam, and no stops between shots.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 

@@ -3,7 +3,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { FilmGL } from "./filmgl";
+import { FilmGL, FILM_SECONDS, KEY_FRAMES, KEY_STARTS, CAPTION_STARTS, TRANSITION } from "./filmgl";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -225,11 +225,21 @@ function initMotion() {
     }
   }
 
+  // 37 baked frames exist for the plain-2D fallback; the WebGL film uses only the 8 key stills (KEY_FRAMES).
+  // The raw-ball still (f_08–f_13) sits inside the Drop beat, just before the press.
   const FILM_COUNT = 37;
-  const FILM_DURATION = 7.9;
-  // Beat starts. The raw-ball still (f_08–f_13) sits inside the Drop beat, just before the press at f_14.
-  const FILM_BEATS = [0, 5, 14, 19, 24, 29, 34];
+  const FILM_DURATION = FILM_SECONDS;
   const playDuration = FILM_DURATION;
+  // 2D fallback: film time -> baked frame, piecewise through the key stills.
+  const KEY_TIME_FRAMES: Array<[number, number]> = [...KEY_STARTS.map((st, k): [number, number] => [st, KEY_FRAMES[k]]), [FILM_SECONDS, FILM_COUNT - 1]];
+  function timeToFrame(t: number) {
+    for (let k = 0; k < KEY_TIME_FRAMES.length - 1; k++) {
+      const [t0, f0] = KEY_TIME_FRAMES[k];
+      const [t1, f1] = KEY_TIME_FRAMES[k + 1];
+      if (t <= t1) return f0 + (f1 - f0) * Math.max(0, (t - t0) / (t1 - t0));
+    }
+    return FILM_COUNT - 1;
+  }
   const shots = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-shot]")) : [];
   const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
   const smoke = make?.querySelector<HTMLElement>("[data-make-smoke], .make__smoke") ?? null;
@@ -247,15 +257,11 @@ function initMotion() {
   // Prefer the real-time WebGL renderer (camera, parallax, steam, sparks); fall back to plain 2D.
   const filmGL = filmCanvas ? FilmGL.create(filmCanvas) : null;
   const filmCtx = filmCanvas && !filmGL ? filmCanvas.getContext("2d", { alpha: false }) : null;
+  if (filmGL) make?.classList.add("is-gl"); // the GL film draws its own steam; hide the DOM smoke layers
   let filmBitmaps: ImageBitmap[] = [];
-  function filmEase(t: number) {
-    const x = Math.max(0, Math.min(1, t));
-    // Mostly linear so beats never stall, with a soft landing on the plate.
-    const land = x * x * (3 - 2 * x);
-    return x * 0.82 + land * 0.18;
-  }
 
   function filmWidth() {
+    if (filmGL) return 1080; // eight key stills only: sharp, and still under 1 MB in total
     const need = Math.min(window.devicePixelRatio || 1, 2) * Math.max(window.innerWidth, 360);
     return need >= 960 ? 1080 : 720;
   }
@@ -269,11 +275,43 @@ function initMotion() {
     });
   }
 
+  // Canvas size is cached (no per-frame layout reads) and scaled down if the GPU cannot keep up.
+  let filmCssW = 0;
+  let filmCssH = 0;
+  let filmQuality = 1;
+  if (filmCanvas && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect;
+      if (r) {
+        filmCssW = r.width;
+        filmCssH = r.height;
+      }
+    }).observe(filmCanvas);
+  }
+  let lastLiveTs = 0;
+  let frameEma = 16.7;
+  let slowFrames = 0;
+  function adaptQuality() {
+    const now = performance.now();
+    if (lastLiveTs) {
+      const d = now - lastLiveTs;
+      if (d < 100) frameEma = frameEma * 0.9 + d * 0.1;
+    }
+    lastLiveTs = now;
+    if (frameEma > 26 && filmQuality > 0.55) {
+      if (++slowFrames >= 20) {
+        filmQuality = Math.max(0.55, filmQuality * 0.82);
+        slowFrames = 0;
+        frameEma = 16.7;
+      }
+    } else slowFrames = 0;
+  }
+
   function sizeFilmCanvas() {
     if (!filmCanvas) return { w: 0, h: 0, dpr: 1 };
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = filmCanvas.clientWidth || window.innerWidth;
-    const cssH = filmCanvas.clientHeight || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * filmQuality;
+    const cssW = filmCssW || filmCanvas.clientWidth || window.innerWidth;
+    const cssH = filmCssH || filmCanvas.clientHeight || window.innerHeight;
     const w = Math.max(1, Math.round(cssW * dpr));
     const h = Math.max(1, Math.round(cssH * dpr));
     if (filmCanvas.width !== w || filmCanvas.height !== h) {
@@ -303,25 +341,18 @@ function initMotion() {
     if (!filmCanvas || filmBitmaps.length === 0) return;
     if (filmGL) {
       sizeFilmCanvas();
-      const n = filmBitmaps.length;
-      const e = filmEase(p);
-      const f = Math.min(n - 1, Math.max(0, e * (n - 1)));
-      // Margin for camera drift; settles to a small, fully legible plate.
-      const scale = p >= 0.92 ? 1.0865 - (p - 0.92) * (0.0565 / 0.08) : 1.04 + 0.05 * e;
-      filmGL.draw({ f, p, scale, live }, Math.min(window.devicePixelRatio || 1, 2));
+      if (live) adaptQuality();
+      filmGL.draw({ t: p * FILM_DURATION, live }, Math.min(window.devicePixelRatio || 1, 2) * filmQuality);
       return;
     }
     if (!filmCtx) return;
     sizeFilmCanvas();
     const n = filmBitmaps.length;
-    const e = filmEase(p);
-    const f = Math.min(n - 1, Math.max(0, e * (n - 1)));
+    const f = Math.min(n - 1, Math.max(0, timeToFrame(p * FILM_DURATION)));
     const i = Math.min(n - 1, Math.floor(f));
-    const frac = f - i;
-    // Linear crossfade: a smoothstep here stalls at every frame boundary and reads as flutter.
-    const blend = frac;
+    const blend = f - i; // linear crossfade between neighbouring baked frames
     // One unbroken push-in across the whole make; ease back slightly as the plate lands.
-    const scale = p >= 0.92 ? 1.07 - (p - 0.92) * (0.04 / 0.08) : 1.02 + 0.05 * e;
+    const scale = p >= 0.92 ? 1.07 - (p - 0.92) * (0.04 / 0.08) : 1.02 + 0.05 * p;
     filmCtx.setTransform(1, 0, 0, 1, 0, 0);
     filmCtx.globalAlpha = 1;
     filmCtx.fillStyle = "#000";
@@ -334,8 +365,8 @@ function initMotion() {
   function captionTimeline(tl: gsap.core.Timeline) {
     const n = Math.max(copies.length, 1);
     copies.forEach((copy, i) => {
-      const start = (FILM_BEATS[i] ?? 0) / (FILM_COUNT - 1) * FILM_DURATION;
-      const next = i < n - 1 ? (FILM_BEATS[i + 1] ?? FILM_COUNT - 1) / (FILM_COUNT - 1) * FILM_DURATION : FILM_DURATION;
+      const start = CAPTION_STARTS[i] ?? 0;
+      const next = i < n - 1 ? (CAPTION_STARTS[i + 1] ?? FILM_DURATION) : FILM_DURATION;
       const fade = 0.38;
       if (i === 0) {
         tl.set(copy, { opacity: 1, y: 0 }, 0);
@@ -423,19 +454,29 @@ function initMotion() {
 
   async function decodeShots() {
     const ext = (await canAvif()) ? "avif" : "webp";
-    const w = filmWidth();
-    const loaded = await Promise.all(
-      Array.from({ length: FILM_COUNT }, (_, i) =>
-        loadFilmBitmap(`./images/make/seq/f_${String(i).padStart(2, "0")}-${w}.${ext}`),
-      ),
-    );
-    filmBitmaps = loaded.filter((b): b is ImageBitmap => !!b);
     if (filmGL) {
-      filmGL.setFrames(filmBitmaps);
-      filmGL.prime();
-    } else {
-      await warmFilmBitmaps(filmBitmaps);
+      // WebGL film: only the eight key stills; the camera move is drawn live, not baked.
+      const keys = await Promise.all(
+        KEY_FRAMES.map((i) => loadFilmBitmap(`./images/make/seq/f_${String(i).padStart(2, "0")}-1080.${ext}`)),
+      );
+      if (keys.every((k): k is ImageBitmap => !!k)) {
+        filmBitmaps = keys;
+        filmGL.setKeys(keys); // uploaded to the GPU now, so nothing uploads during play
+        makeReady = true;
+        renderFilm(0);
+        return;
+      }
     }
+    const w = filmWidth();
+    const loaded = filmGL
+      ? []
+      : await Promise.all(
+          Array.from({ length: FILM_COUNT }, (_, i) =>
+            loadFilmBitmap(`./images/make/seq/f_${String(i).padStart(2, "0")}-${w}.${ext}`),
+          ),
+        );
+    filmBitmaps = loaded.filter((b): b is ImageBitmap => !!b);
+    if (!filmGL) await warmFilmBitmaps(filmBitmaps);
     // Also warm the seven masters used for reduced-motion / fallback seeks.
     const imgs = shots
       .map((s) => s.querySelector("img"))
@@ -464,7 +505,8 @@ function initMotion() {
   if (make) {
     const embers = make.querySelector<HTMLElement>("[data-embers]");
     if (embers) seedEmbers(embers);
-    shots.forEach((_, i) => warmShot(i));
+    if (filmGL) warmShot(0); // the GL film draws from its own key stills; masters are only a fallback
+    else shots.forEach((_, i) => warmShot(i));
     resetVisuals(true);
     preloadPromise = decodeShots();
     void preloadPromise;
@@ -500,8 +542,8 @@ function initMotion() {
     makeTl?.kill();
     makeTl = null;
     makePlaying = false;
-    const frame = FILM_BEATS[i] ?? 0;
-    const p = i >= (shots.length - 1) ? 1 : frame / Math.max(1, FILM_COUNT - 1);
+    // Seek to a settled moment inside the beat (past its transition), never mid-dissolve.
+    const p = i >= (shots.length - 1) ? 1 : Math.min(1, ((CAPTION_STARTS[i] ?? 0) + TRANSITION / 2 + 0.02) / FILM_DURATION);
     makeProgress = p;
     if (filmBitmaps.length) {
       make?.classList.add("is-filming");
@@ -614,10 +656,11 @@ function initMotion() {
 
   // While resting on the plate keep the steam and shimmer alive (WebGL only).
   let ambientRaf = 0;
+  let debugFilmP: number | null = null; // set by the __filmAt debug hook only
   function ambientLoop() {
     ambientRaf = 0;
     if (!filmGL || !plateHeld || mode !== "make") return;
-    if (!document.hidden) renderFilm(1, true);
+    if (!document.hidden) renderFilm(debugFilmP ?? 1, true);
     ambientRaf = requestAnimationFrame(ambientLoop);
   }
   function startAmbient() {
@@ -685,6 +728,7 @@ function initMotion() {
     if (makePlaying || mode === "lineup" || mode === "rest" || plateReleased) return;
     if (makeDone || plateHeld) return;
     makePlaying = true;
+    lastLiveTs = 0;
     makeDone = false;
     plateReleased = false;
     plateHeld = false;
@@ -1191,6 +1235,7 @@ function initMotion() {
     __makePlaying?: () => boolean;
     __makeDone?: () => boolean;
     __makeDuration?: number;
+    __filmAt?: (t: number) => void;
     __makeFrames?: () => number;
   };
   win.__lenis = lenis;
@@ -1232,6 +1277,11 @@ function initMotion() {
   win.__makePlaying = () => makePlaying;
   win.__makeDone = () => makeDone;
   win.__makeDuration = playDuration;
+  win.__filmAt = (t: number) => {
+    make?.classList.add("is-filming");
+    debugFilmP = Math.max(0, Math.min(1, t / FILM_DURATION));
+    renderFilm(debugFilmP, true);
+  };
   win.__makeFrames = () => filmBitmaps.length || FILM_COUNT;
   win.__enterLineup = (i = 0, immediate = false) => enterLineup(i, immediate);
   win.__goRest = () => goRest();

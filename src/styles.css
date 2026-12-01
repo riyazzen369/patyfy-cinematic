@@ -591,6 +591,9 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   background: #000;
 }
 .make.is-filming .make__film { display: block; }
+/* The WebGL film draws its own steam, sparks and grain; drop the DOM smoke layers (less compositing). */
+.make.is-gl .make__smoke,
+.make.is-gl .make__embers { display: none; }
 .make.is-filming .make__shot { opacity: 0 !important; visibility: hidden; }
 .make__shot {
   position: absolute;
