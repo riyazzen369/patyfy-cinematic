@@ -166,11 +166,15 @@ if (reduced) {
 }
 
 function initMotion() {
+  const touchy = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   const lenis = new Lenis({
-    lerp: 0.07,
+    lerp: touchy ? 0.12 : 0.08,
+    syncTouch: touchy,
+    syncTouchLerp: 0.14,
+    touchInertiaExponent: 1.35,
+    touchMultiplier: 1,
     smoothWheel: true,
     wheelMultiplier: 0.85,
-    touchMultiplier: 1.05,
     autoRaf: false,
     anchors: true,
   });
@@ -182,7 +186,10 @@ function initMotion() {
   let moodFx: MoodFX | null = null;
   if (moodCanvas) {
     moodFx = new MoodFX(moodCanvas);
-    void moodFx.preload();
+    const bootMood = () => { void moodFx?.preload(); };
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(bootMood, { timeout: 1800 });
+    else setTimeout(bootMood, 900);
   }
   const heroEmbers = hero?.querySelector<HTMLElement>("[data-hero-embers]");
   if (heroEmbers) seedEmbers(heroEmbers, "hero__ember");
@@ -244,10 +251,29 @@ function initMotion() {
     const embers = make.querySelector<HTMLElement>("[data-embers]");
     if (embers) seedEmbers(embers);
 
-    shots.forEach((shot) => {
+    const warmShot = (i: number) => {
+      if (i < 0 || i >= shots.length) return;
+      const img = shots[i].querySelector("img");
+      if (img && img.loading === "lazy") img.loading = "eager";
+    };
+    shots.forEach((shot, i) => {
       const img = shot.querySelector("img");
-      if (img) img.loading = "eager";
+      if (!img) return;
+      img.decoding = "async";
+      if (i >= 2) img.loading = "lazy";
     });
+    warmShot(0);
+    warmShot(1);
+
+    const markLiveShots = (progress = 0) => {
+      const idx = Math.max(0, Math.min(shots.length - 1, Math.floor(progress * shots.length)));
+      shots.forEach((shot, i) => {
+        const live = Math.abs(i - idx) <= 1;
+        shot.classList.toggle("is-animating", live);
+        shot.querySelector(".make__kb")?.classList.toggle("is-animating", live);
+        if (live || i === idx + 2) warmShot(i);
+      });
+    };
 
     gsap.set(shots, { opacity: 0, y: 0 });
     gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
@@ -271,6 +297,11 @@ function initMotion() {
         end: () => "+=" + makeSpan(),
         scrub: 1.2,
         onUpdate: (self) => {
+          markLiveShots(self.progress);
+          if (self.progress >= 0.7) {
+            const firstProduct = document.querySelector<HTMLImageElement>("[data-drop] img");
+            if (firstProduct && firstProduct.loading === "lazy") firstProduct.loading = "eager";
+          }
           if (self.progress >= 0.97) {
             (window as Window & { __maybeHold?: () => void }).__maybeHold?.();
           }
@@ -454,9 +485,17 @@ function initMotion() {
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
     const x0 = from * Math.min(window.innerWidth * 0.92, 560);
     const y0 = -window.innerHeight * 0.46;
+    el.classList.add("is-animating");
+    shadow?.classList.add("is-animating");
     gsap.set(el, { x: x0, y: y0, rotation: from * 13, scaleX: 1, scaleY: 1.06, opacity: 0, zIndex: 2 });
     if (shadow) gsap.set(shadow, { opacity: 0, scaleX: 0.2 });
-    const tl = gsap.timeline({ onComplete: onDone });
+    const tl = gsap.timeline({
+      onComplete: () => {
+        el.classList.remove("is-animating");
+        shadow?.classList.remove("is-animating");
+        onDone?.();
+      },
+    });
     bounceTl = tl;
     tl.to(el, { opacity: 1, duration: 0.14, ease: "none" }, 0)
       .to(el, { x: 0, rotation: 0, duration: 0.64, ease: "power2.in" }, 0)
@@ -479,7 +518,15 @@ function initMotion() {
 
   function exitOut(el: HTMLElement, onDone?: () => void) {
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
-    const tl = gsap.timeline({ onComplete: onDone });
+    el.classList.add("is-animating");
+    shadow?.classList.add("is-animating");
+    const tl = gsap.timeline({
+      onComplete: () => {
+        el.classList.remove("is-animating");
+        shadow?.classList.remove("is-animating");
+        onDone?.();
+      },
+    });
     tl.to(el, { y: 36, opacity: 0, scale: 0.96, duration: 0.48, ease: "power2.inOut", overwrite: "auto" }, 0);
     if (shadow) tl.to(shadow, { opacity: 0, scaleX: 0.4, duration: 0.4, ease: "power2.in" }, 0);
     gsap.set(el, { zIndex: 1 });
@@ -887,6 +934,8 @@ function initMotion() {
     __plateHeld?: () => boolean;
     __holdPlate?: () => void;
     __enterLineup?: (i?: number, immediate?: boolean) => void;
+    __goRest?: () => void;
+    __goVisit?: () => void;
     __maybeHold?: () => void;
   };
   win.__lenis = lenis;
@@ -911,9 +960,35 @@ function initMotion() {
     holdPlate();
   };
   win.__enterLineup = (i = 0, immediate = false) => enterLineup(i, immediate);
+  win.__goRest = () => goRest();
+  win.__goVisit = () => {
+    mode = "rest";
+    plateReleased = true;
+    plateHeld = false;
+    plateArmed = false;
+    shownLineup = false;
+    setStage(null);
+    setLocked(false);
+    setPlateHold(false);
+    lenis.start();
+    const visit = document.querySelector<HTMLElement>("#visit");
+    if (visit) {
+      const y = Math.round(visit.getBoundingClientRect().top + window.scrollY);
+      lenis.scrollTo(y, { immediate: true, force: true });
+      window.scrollTo(0, y);
+    }
+  };
   win.__maybeHold = maybeHoldFromScroll;
 
-  window.addEventListener("load", () => ScrollTrigger.refresh());
-  window.addEventListener("resize", () => ScrollTrigger.refresh());
+  window.addEventListener("load", () => ScrollTrigger.refresh(), { passive: true });
+  let resizeTick = 0;
+  window.addEventListener(
+    "resize",
+    () => {
+      window.clearTimeout(resizeTick);
+      resizeTick = window.setTimeout(() => ScrollTrigger.refresh(), 160);
+    },
+    { passive: true },
+  );
 
 }

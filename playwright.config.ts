@@ -21,7 +21,7 @@ export default defineConfig({
     { name: "desktop", testIgnore: /touch\.spec/, use: { viewport: { width: 1440, height: 900 } } },
     {
       name: "android-390",
-      testMatch: /touch\.spec/,
+      testMatch: /touch\.spec|fluidity\.spec/,
       use: {
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 3,
@@ -33,7 +33,7 @@ export default defineConfig({
     },
     {
       name: "android",
-      testMatch: /touch\.spec/,
+      testMatch: /touch\.spec|fluidity\.spec/,
       use: {
         viewport: { width: 412, height: 915 },
         deviceScaleFactor: 3,
@@ -41,6 +41,21 @@ export default defineConfig({
         hasTouch: true,
         userAgent:
           "Mozilla/5.0 (Linux; Android 15; A024) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      },
+    },
+    {
+      name: "phone-360",
+      testMatch: /site\.spec|fluidity\.spec/,
+      use: { viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+    },
+    {
+      name: "phone-landscape",
+      testMatch: /site\.spec|fluidity\.spec/,
+      use: {
+        viewport: { width: 844, height: 390 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
       },
     },
   ],

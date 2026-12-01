@@ -12,7 +12,7 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-Fourteen coverage stills sit in one sticky theatre. The seven master beats — Hold, Drop, Smash, Sear, Melt, Stack, Plate — are joined by seven in-between framings cropped from those masters (a hold macro, the ball in fall, a smoke-wreathed press, a sear-crust close-up, a cheese-drip macro, the bun crown descending, a tighter plate). Each incoming still drops or slides down into the next with a long overlapping crossfade. Subjects are framed to the visual centre of the 9:16 stage (below the header, above the title band). Scroll is smoothed with Lenis (lerp 0.07) and ScrollTrigger scrub 1.2, so motion is continuous with the finger, and the sequence ends with a hard stop on the plated Double Smash — momentum cannot fling past it; a deliberate swipe is required to leave. `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
+Fourteen coverage stills sit in one sticky theatre. The seven master beats — Hold, Drop, Smash, Sear, Melt, Stack, Plate — are joined by seven in-between framings cropped from those masters (a hold macro, the ball in fall, a smoke-wreathed press, a sear-crust close-up, a cheese-drip macro, the bun crown descending, a tighter plate). Each incoming still drops or slides down into the next with a long overlapping crossfade. Subjects are framed to the visual centre of the 9:16 stage (below the header, above the title band). Scroll is smoothed with Lenis (touch uses syncTouch and a slightly snappier lerp so the finger isn’t laggy or floaty) and ScrollTrigger scrub 1.2, so motion is continuous with the finger, and the sequence ends with a hard stop on the plated Double Smash — momentum cannot fling past it; a deliberate swipe is required to leave. Stills are served as responsive AVIF and WebP (720/1080/1440) with lazy loading; in-between crops were taken from the full-res masters and upscaled with Real-ESRGAN when the native crop was under 1440px. `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
 
 The lineup is snap-paged, not scroll-scrubbed: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Each swipe advances exactly one product, which drops in alternately from the right or left with a ~1.9 s damped spring. Swipe back works. A counter and dots sit at the bottom. There is no Halal item.
 
@@ -38,4 +38,4 @@ npx playwright install chromium
 npm test
 ```
 
-Motion is built for phones first (reference 390×844 at 60fps). Production is a static Vite build on GitHub Pages. There is no CNAME file.
+Motion is built for phones first (reference 390×844, also 412×915, 360px, and landscape). Type and spacing use `clamp()` and safe-area insets. Production is a static Vite build on GitHub Pages. There is no CNAME file.

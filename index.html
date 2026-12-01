@@ -4,13 +4,70 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0A0A0B" />
-    <meta name="description" content="Patyfy — Taste that lingers. Smash burgers, loaded fries, churros and Iced Milo in Thillai Nagar, Trichy. Open 5 PM to 12 AM." />
+    <meta name="description" content="Patyfy — Taste that lingers. Smash burgers, loaded fries, Nashville chicken, churros and Iced Milo in Thillai Nagar, Trichy. Open 5 PM to 12 AM." />
     <title>Patyfy — Taste that lingers</title>
+    <link rel="canonical" href="https://riyazzen369.github.io/patyfy-cinematic/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Patyfy" />
+    <meta property="og:title" content="Patyfy — Taste that lingers" />
+    <meta property="og:description" content="Patyfy — Taste that lingers. Smash burgers, loaded fries, Nashville chicken, churros and Iced Milo in Thillai Nagar, Trichy. Open 5 PM to 12 AM." />
+    <meta property="og:url" content="https://riyazzen369.github.io/patyfy-cinematic/" />
+    <meta property="og:image" content="https://riyazzen369.github.io/patyfy-cinematic/images/og-1200.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Patyfy — Taste that lingers" />
+    <meta name="twitter:description" content="Patyfy — Taste that lingers. Smash burgers, loaded fries, Nashville chicken, churros and Iced Milo in Thillai Nagar, Trichy. Open 5 PM to 12 AM." />
+    <meta name="twitter:image" content="https://riyazzen369.github.io/patyfy-cinematic/images/og-1200.jpg" />
     <link rel="icon" type="image/png" href="./images/favicon-64.png" />
     <link rel="apple-touch-icon" href="./images/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Outfit:wght@300;400;500&display=swap" />
+    <link rel="preload" as="font" href="./fonts/oswald-latin.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="font" href="./fonts/outfit-latin.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="image" href="./images/logo-512.webp" type="image/webp" fetchpriority="high" />
+    <style>
+      @font-face {
+        font-family: "Oswald";
+        src: url("./fonts/oswald-latin.woff2") format("woff2");
+        font-weight: 400 600;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Outfit";
+        src: url("./fonts/outfit-latin.woff2") format("woff2");
+        font-weight: 300 500;
+        font-style: normal;
+        font-display: swap;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FoodEstablishment",
+        "name": "Patyfy",
+        "description": "Patyfy — Taste that lingers. Smash burgers, loaded fries, Nashville chicken, churros and Iced Milo in Thillai Nagar, Trichy. Open 5 PM to 12 AM.",
+        "url": "https://riyazzen369.github.io/patyfy-cinematic/",
+        "image": "https://riyazzen369.github.io/patyfy-cinematic/images/og-1200.jpg",
+        "servesCuisine": "Smash burgers",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Salai Rd Ext, Thillai Nagar",
+          "addressLocality": "Tiruchirappalli",
+          "addressRegion": "Tamil Nadu",
+          "addressCountry": "IN"
+        },
+        "openingHoursSpecification": {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+          "opens": "17:00",
+          "closes": "00:00"
+        },
+        "sameAs": ["https://www.instagram.com/patyfy_/"]
+      }
+    </script>
   </head>
   <body>
     <a class="skip" href="#top">Skip to content</a>
@@ -19,11 +76,12 @@
       <a class="brand" href="#top" aria-label="Patyfy, home">
         <img
           class="brand__mark"
-          src="./images/logo-256.webp"
-          srcset="./images/logo-256.webp 256w, ./images/logo-512.webp 512w"
+          src="./images/logo-128.webp"
+          srcset="./images/logo-128.webp 128w, ./images/logo-256.webp 256w"
           sizes="44px"
           width="44"
           height="44"
+          decoding="async"
           alt=""
         />
         <span class="brand__word">Patyfy</span>
@@ -68,7 +126,7 @@
               width="832"
               height="832"
               alt="Patyfy. Taste that lingers."
-              fetchpriority="high"
+              fetchpriority="high" decoding="async"
             />
           </div>
           <p class="hero__scroll" data-hero-scroll>
@@ -91,211 +149,295 @@
             <figure class="make__shot" data-shot data-beat="0" style="--fx:50%;--fy:40%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/01-hold-1080.webp"
-                srcset="./images/make/01-hold-720.webp 720w, ./images/make/01-hold-1080.webp 1080w, ./images/make/01-hold-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="A gloved hand holds a raw smash-burger ball over a hot flat-top, steam rising."
-                fetchpriority="high" decoding="sync"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/01-hold-720.avif 720w, ./images/make/01-hold-1080.avif 1080w, ./images/make/01-hold-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/01-hold-720.webp 720w, ./images/make/01-hold-1080.webp 1080w, ./images/make/01-hold-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/01-hold-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="A gloved hand holds a raw smash-burger ball over a hot flat-top, steam rising."
+                  loading="eager" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="0" style="--fx:50%;--fy:38%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/01b-hold-macro-1080.webp"
-                srcset="./images/make/01b-hold-macro-720.webp 720w, ./images/make/01b-hold-macro-1080.webp 1080w, ./images/make/01b-hold-macro-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="Close-up of the raw smash ball in a gloved hand."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/01b-hold-macro-720.avif 720w, ./images/make/01b-hold-macro-1080.avif 1080w, ./images/make/01b-hold-macro-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/01b-hold-macro-720.webp 720w, ./images/make/01b-hold-macro-1080.webp 1080w, ./images/make/01b-hold-macro-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/01b-hold-macro-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="Close-up of the raw smash ball in a gloved hand."
+                  loading="eager" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot" data-shot data-beat="1" style="--fx:50%;--fy:42%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/02-drop-1080.webp"
-                srcset="./images/make/02-drop-720.webp 720w, ./images/make/02-drop-1080.webp 1080w, ./images/make/02-drop-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="The raw burger ball falling toward the hot iron."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/02-drop-720.avif 720w, ./images/make/02-drop-1080.avif 1080w, ./images/make/02-drop-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/02-drop-720.webp 720w, ./images/make/02-drop-1080.webp 1080w, ./images/make/02-drop-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/02-drop-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="The raw burger ball falling toward the hot iron."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="1" style="--fx:50%;--fy:44%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/02b-drop-fall-1080.webp"
-                srcset="./images/make/02b-drop-fall-720.webp 720w, ./images/make/02b-drop-fall-1080.webp 1080w, ./images/make/02b-drop-fall-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="A tighter frame of the raw ball falling through steam."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/02b-drop-fall-720.avif 720w, ./images/make/02b-drop-fall-1080.avif 1080w, ./images/make/02b-drop-fall-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/02b-drop-fall-720.webp 720w, ./images/make/02b-drop-fall-1080.webp 1080w, ./images/make/02b-drop-fall-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/02b-drop-fall-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="A tighter frame of the raw ball falling through steam."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot" data-shot data-beat="2" style="--fx:50%;--fy:46%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/03-smash-1080.webp"
-                srcset="./images/make/03-smash-720.webp 720w, ./images/make/03-smash-1080.webp 1080w, ./images/make/03-smash-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="A heavy press smashes the ball thin on the grill, smoke bursting up."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/03-smash-720.avif 720w, ./images/make/03-smash-1080.avif 1080w, ./images/make/03-smash-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/03-smash-720.webp 720w, ./images/make/03-smash-1080.webp 1080w, ./images/make/03-smash-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/03-smash-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="A heavy press smashes the ball thin on the grill, smoke bursting up."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="2" style="--fx:50%;--fy:48%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/03b-smash-press-1080.webp"
-                srcset="./images/make/03b-smash-press-720.webp 720w, ./images/make/03b-smash-press-1080.webp 1080w, ./images/make/03b-smash-press-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="Close-up of the press in smoke as the patty is smashed."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/03b-smash-press-720.avif 720w, ./images/make/03b-smash-press-1080.avif 1080w, ./images/make/03b-smash-press-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/03b-smash-press-720.webp 720w, ./images/make/03b-smash-press-1080.webp 1080w, ./images/make/03b-smash-press-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/03b-smash-press-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="Close-up of the press in smoke as the patty is smashed."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot" data-shot data-beat="3" style="--fx:50%;--fy:48%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/04-sear-1080.webp"
-                srcset="./images/make/04-sear-720.webp 720w, ./images/make/04-sear-1080.webp 1080w, ./images/make/04-sear-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="The smashed patty sears on the iron, edges catching, smoke lifting."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/04-sear-720.avif 720w, ./images/make/04-sear-1080.avif 1080w, ./images/make/04-sear-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/04-sear-720.webp 720w, ./images/make/04-sear-1080.webp 1080w, ./images/make/04-sear-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/04-sear-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="The smashed patty sears on the iron, edges catching, smoke lifting."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="3" style="--fx:52%;--fy:50%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/04b-sear-crust-1080.webp"
-                srcset="./images/make/04b-sear-crust-720.webp 720w, ./images/make/04b-sear-crust-1080.webp 1080w, ./images/make/04b-sear-crust-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="Close-up of the seared crust and bubbling fat."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/04b-sear-crust-720.avif 720w, ./images/make/04b-sear-crust-1080.avif 1080w, ./images/make/04b-sear-crust-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/04b-sear-crust-720.webp 720w, ./images/make/04b-sear-crust-1080.webp 1080w, ./images/make/04b-sear-crust-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/04b-sear-crust-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="Close-up of the seared crust and bubbling fat."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot" data-shot data-beat="4" style="--fx:46%;--fy:48%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/05-melt-1080.webp"
-                srcset="./images/make/05-melt-720.webp 720w, ./images/make/05-melt-1080.webp 1080w, ./images/make/05-melt-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="Cheese pulled over the seared patty on the grill."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/05-melt-720.avif 720w, ./images/make/05-melt-1080.avif 1080w, ./images/make/05-melt-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/05-melt-720.webp 720w, ./images/make/05-melt-1080.webp 1080w, ./images/make/05-melt-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/05-melt-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="Cheese pulled over the seared patty on the grill."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="4" style="--fx:42%;--fy:50%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/05b-melt-drip-1080.webp"
-                srcset="./images/make/05b-melt-drip-720.webp 720w, ./images/make/05b-melt-drip-1080.webp 1080w, ./images/make/05b-melt-drip-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="Macro of cheese dripping over the seared crust."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/05b-melt-drip-720.avif 720w, ./images/make/05b-melt-drip-1080.avif 1080w, ./images/make/05b-melt-drip-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/05b-melt-drip-720.webp 720w, ./images/make/05b-melt-drip-1080.webp 1080w, ./images/make/05b-melt-drip-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/05b-melt-drip-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="Macro of cheese dripping over the seared crust."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot" data-shot data-beat="5" style="--fx:50%;--fy:54%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/06-stack-1080.webp"
-                srcset="./images/make/06-stack-720.webp 720w, ./images/make/06-stack-1080.webp 1080w, ./images/make/06-stack-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="The burger being stacked with pickles, sauce and the bun."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/06-stack-720.avif 720w, ./images/make/06-stack-1080.avif 1080w, ./images/make/06-stack-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/06-stack-720.webp 720w, ./images/make/06-stack-1080.webp 1080w, ./images/make/06-stack-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/06-stack-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="The burger being stacked with pickles, sauce and the bun."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="5" style="--fx:50%;--fy:46%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/06b-stack-crown-1080.webp"
-                srcset="./images/make/06b-stack-crown-720.webp 720w, ./images/make/06b-stack-crown-1080.webp 1080w, ./images/make/06b-stack-crown-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="The bun crown being set down on the stacked burger."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/06b-stack-crown-720.avif 720w, ./images/make/06b-stack-crown-1080.avif 1080w, ./images/make/06b-stack-crown-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/06b-stack-crown-720.webp 720w, ./images/make/06b-stack-crown-1080.webp 1080w, ./images/make/06b-stack-crown-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/06b-stack-crown-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="The bun crown being set down on the stacked burger."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot make__shot--bridge" data-shot data-beat="6" style="--fx:50%;--fy:48%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/07b-plate-close-1080.webp"
-                srcset="./images/make/07b-plate-close-720.webp 720w, ./images/make/07b-plate-close-1080.webp 1080w, ./images/make/07b-plate-close-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="A closer framing of the plated double smash burger."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/07b-plate-close-720.avif 720w, ./images/make/07b-plate-close-1080.avif 1080w, ./images/make/07b-plate-close-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/07b-plate-close-720.webp 720w, ./images/make/07b-plate-close-1080.webp 1080w, ./images/make/07b-plate-close-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/07b-plate-close-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="A closer framing of the plated double smash burger."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
 <figure class="make__shot" data-shot data-beat="6" style="--fx:50%;--fy:52%;">
               <div class="make__kb">
 
-              <img
-                class="make__img"
-                src="./images/make/07-plate-1080.webp"
-                srcset="./images/make/07-plate-720.webp 720w, ./images/make/07-plate-1080.webp 1080w, ./images/make/07-plate-1536.webp 1536w"
-                sizes="100vw"
-                width="1536"
-                height="2752"
-                alt="A plated double smash burger, photographed as a generated still."
-                loading="eager" decoding="async"
-              />
+                            <picture>
+                <source type="image/avif"
+                  srcset="./images/make/07-plate-720.avif 720w, ./images/make/07-plate-1080.avif 1080w, ./images/make/07-plate-1440.avif 1440w"
+                  sizes="128vw" />
+                <source type="image/webp"
+                  srcset="./images/make/07-plate-720.webp 720w, ./images/make/07-plate-1080.webp 1080w, ./images/make/07-plate-1440.webp 1440w"
+                  sizes="128vw" />
+                <img
+                  class="make__img"
+                  src="./images/make/07-plate-1080.webp"
+                  width="1440"
+                  height="2580"
+                  alt="A plated double smash burger, photographed as a generated still."
+                  loading="lazy" decoding="async"
+                />
+              </picture>
               </div>
             </figure>
           </div>
@@ -313,32 +455,32 @@
             <article class="make__copy" data-copy>
               <p class="eyebrow">01 · The hold</p>
               <h2>The <span>Hold</span></h2>
-              <p class="lede">The ball, poised over the iron.</p>
+              <p class="lede">Warm, raw, ready for the iron.</p>
             </article>
             <article class="make__copy" data-copy>
               <p class="eyebrow">02 · The drop</p>
               <h2>The <span>Drop</span></h2>
-              <p class="lede">Let go. The flat-top takes it.</p>
+              <p class="lede">It hits the steel. The sizzle starts.</p>
             </article>
             <article class="make__copy" data-copy>
               <p class="eyebrow">03 · The smash</p>
               <h2>The <span>Smash</span></h2>
-              <p class="lede">Pressed thin. The crust begins.</p>
+              <p class="lede">Pressed thin. A crust is born.</p>
             </article>
             <article class="make__copy" data-copy>
               <p class="eyebrow">04 · The sear</p>
               <h2>The <span>Sear</span></h2>
-              <p class="lede">The edge catches. Smoke lifts.</p>
+              <p class="lede">Edges catch. Smoke climbs.</p>
             </article>
             <article class="make__copy" data-copy>
               <p class="eyebrow">05 · The melt</p>
               <h2>The <span>Melt</span></h2>
-              <p class="lede">Cheese, pulled over the sear.</p>
+              <p class="lede">Cheese slips over the sear.</p>
             </article>
             <article class="make__copy" data-copy>
               <p class="eyebrow">06 · The stack</p>
               <h2>The <span>Stack</span></h2>
-              <p class="lede">Pickles, sauce, the close.</p>
+              <p class="lede">Pickles, sauce, the crown.</p>
             </article>
             <article class="make__copy" data-copy>
               <p class="eyebrow">07 · The plate</p>
@@ -358,88 +500,127 @@
           <p class="showcase__kicker">The lineup</p>
           <div class="showcase__pager" data-pager>
             <p class="showcase__count" data-count>01 / 06</p>
-            <div class="showcase__dots" data-dots role="tablist" aria-label="Lineup items"></div>
+            <div class="showcase__dots" data-dots role="group" aria-label="Lineup items"></div>
           </div>
 
           <article class="drop" data-drop data-from="right">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <img
-              class="drop__img"
-              src="./images/products/smash-720.webp"
-              srcset="./images/products/smash-720.webp 720w, ./images/products/smash-1080.webp 1080w"
-              sizes="(max-width: 767px) 78vw, 420px"
-              width="806"
-              height="582"
-              alt="A double smash burger, isolated. A generated still, not a photograph from the Patyfy kitchen."
-            />
+                        <picture>
+              <source type="image/avif"
+                srcset="./images/products/smash-720.avif 720w, ./images/products/smash-1080.avif 1080w, ./images/products/smash-1440.avif 1440w"
+                sizes="(max-width: 767px) 78vw, 420px" />
+              <source type="image/webp"
+                srcset="./images/products/smash-720.webp 720w, ./images/products/smash-1080.webp 1080w, ./images/products/smash-1440.webp 1440w"
+                sizes="(max-width: 767px) 78vw, 420px" />
+              <img
+                class="drop__img"
+                src="./images/products/smash-720.webp"
+                width="1440"
+                height="1088"
+                alt="A double smash burger, isolated. A generated still, not a photograph from the Patyfy kitchen."
+                loading="lazy" decoding="async"
+              />
+            </picture>
             <div class="drop__copy">
               <p class="eyebrow">01 · The plate</p>
               <h2>Double Smash <span>Burger</span></h2>
+              <p class="lede">Two thin patties. A taste that lingers.</p>
             </div>
           </article>
 
           <article class="drop" data-drop data-from="left">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <img
-              class="drop__img"
-              src="./images/products/fries-720.webp"
-              srcset="./images/products/fries-720.webp 720w, ./images/products/fries-1080.webp 1080w"
-              sizes="(max-width: 767px) 78vw, 420px"
-              width="720"
-              height="1096"
-              alt="Chicken loaded cheese fries in a kraft boat. Official Patyfy menu still, watermark removed."
-            />
+                        <picture>
+              <source type="image/avif"
+                srcset="./images/products/fries-720.avif 720w, ./images/products/fries-1080.avif 1080w, ./images/products/fries-1440.avif 1440w"
+                sizes="(max-width: 767px) 78vw, 420px" />
+              <source type="image/webp"
+                srcset="./images/products/fries-720.webp 720w, ./images/products/fries-1080.webp 1080w, ./images/products/fries-1440.webp 1440w"
+                sizes="(max-width: 767px) 78vw, 420px" />
+              <img
+                class="drop__img"
+                src="./images/products/fries-720.webp"
+                width="1440"
+                height="2580"
+                alt="Chicken loaded cheese fries in a kraft boat. Official Patyfy menu still, watermark removed."
+                loading="lazy" decoding="async"
+              />
+            </picture>
             <div class="drop__copy">
               <p class="eyebrow">02 · The load</p>
               <h2>Chicken Loaded <span>Cheese Fries</span></h2>
+              <p class="lede">Hot, messy, impossible to forget.</p>
             </div>
           </article>
 
           <article class="drop" data-drop data-from="right">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <img
-              class="drop__img"
-              src="./images/products/nashville-720.webp"
-              srcset="./images/products/nashville-720.webp 720w, ./images/products/nashville-1080.webp 1080w"
-              sizes="(max-width: 767px) 78vw, 420px"
-              width="1080"
-              height="1031"
-              alt="A red Patyfy bucket of glazed Nashville chicken, with extra pieces beside it. Official menu still, watermark removed."
-            />
+                        <picture>
+              <source type="image/avif"
+                srcset="./images/products/nashville-720.avif 720w, ./images/products/nashville-1080.avif 1080w, ./images/products/nashville-1440.avif 1440w"
+                sizes="(max-width: 767px) 78vw, 420px" />
+              <source type="image/webp"
+                srcset="./images/products/nashville-720.webp 720w, ./images/products/nashville-1080.webp 1080w, ./images/products/nashville-1440.webp 1440w"
+                sizes="(max-width: 767px) 78vw, 420px" />
+              <img
+                class="drop__img"
+                src="./images/products/nashville-720.webp"
+                width="1440"
+                height="1374"
+                alt="A red Patyfy bucket of glazed Nashville chicken, with extra pieces beside it. Official menu still, watermark removed."
+                loading="lazy" decoding="async"
+              />
+            </picture>
             <div class="drop__copy">
               <p class="eyebrow">03 · The heat</p>
               <h2>Nashville <span>Chicken</span></h2>
+              <p class="lede">Heat that stays with you.</p>
             </div>
           </article>
 
           <article class="drop" data-drop data-from="left">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <img
-              class="drop__img drop__img--tall"
-              src="./images/products/churros-720.webp"
-              srcset="./images/products/churros-720.webp 720w, ./images/products/churros-1080.webp 1080w"
-              sizes="(max-width: 767px) 62vw, 400px"
-              width="1080"
-              height="1398"
-              alt="Golden churros stacked with a stream of chocolate drizzle. Official Patyfy menu still."
-            />
+                        <picture>
+              <source type="image/avif"
+                srcset="./images/products/churros-720.avif 720w, ./images/products/churros-1080.avif 1080w, ./images/products/churros-1440.avif 1440w"
+                sizes="(max-width: 767px) 62vw, 400px" />
+              <source type="image/webp"
+                srcset="./images/products/churros-720.webp 720w, ./images/products/churros-1080.webp 1080w, ./images/products/churros-1440.webp 1440w"
+                sizes="(max-width: 767px) 62vw, 400px" />
+              <img
+                class="drop__img drop__img--tall"
+                src="./images/products/churros-720.webp"
+                width="1440"
+                height="1864"
+                alt="Golden churros stacked with a stream of chocolate drizzle. Official Patyfy menu still."
+                loading="lazy" decoding="async"
+              />
+            </picture>
             <div class="drop__copy">
               <p class="eyebrow">04 · Churros Time</p>
               <h2>Churros</h2>
+              <p class="lede">Crisp outside, soft inside, a thread of chocolate.</p>
             </div>
           </article>
 
           <article class="drop" data-drop data-from="right">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <img
-              class="drop__img drop__img--cup"
-              src="./images/products/milo-720.webp"
-              srcset="./images/products/milo-720.webp 720w, ./images/products/milo-1080.webp 1080w"
-              sizes="(max-width: 767px) 62vw, 340px"
-              width="720"
-              height="917"
-              alt="A kraft cup of Milo with a powder splash, Patyfy script on the sleeve. Official menu still, mute-icon leftover removed."
-            />
+                        <picture>
+              <source type="image/avif"
+                srcset="./images/products/milo-720.avif 720w, ./images/products/milo-1080.avif 1080w"
+                sizes="(max-width: 767px) 62vw, 340px" />
+              <source type="image/webp"
+                srcset="./images/products/milo-720.webp 720w, ./images/products/milo-1080.webp 1080w"
+                sizes="(max-width: 767px) 62vw, 340px" />
+              <img
+                class="drop__img drop__img--cup"
+                src="./images/products/milo-720.webp"
+                width="1080"
+                height="1376"
+                alt="A kraft cup of Milo with a powder splash, Patyfy script on the sleeve. Official menu still, mute-icon leftover removed."
+                loading="lazy" decoding="async"
+              />
+            </picture>
             <div class="drop__copy">
               <p class="eyebrow">05 · Pure Magic</p>
               <p class="script-line">Pure Milo. Pure Magic.</p>
@@ -449,15 +630,22 @@
 
           <article class="drop" data-drop data-from="left">
             <div class="drop__shadow" aria-hidden="true"></div>
-            <img
-              class="drop__img drop__img--cup"
-              src="./images/products/iced-milo-720.webp"
-              srcset="./images/products/iced-milo-720.webp 720w, ./images/products/iced-milo-1080.webp 1080w"
-              sizes="(max-width: 767px) 62vw, 340px"
-              width="720"
-              height="867"
-              alt="Iced Milo in a dome cup with a red Patyfy sticker. Official menu still, watermark removed."
-            />
+                        <picture>
+              <source type="image/avif"
+                srcset="./images/products/iced-milo-720.avif 720w, ./images/products/iced-milo-1080.avif 1080w"
+                sizes="(max-width: 767px) 62vw, 340px" />
+              <source type="image/webp"
+                srcset="./images/products/iced-milo-720.webp 720w, ./images/products/iced-milo-1080.webp 1080w"
+                sizes="(max-width: 767px) 62vw, 340px" />
+              <img
+                class="drop__img drop__img--cup"
+                src="./images/products/iced-milo-720.webp"
+                width="1080"
+                height="1301"
+                alt="Iced Milo in a dome cup with a red Patyfy sticker. Official menu still, watermark removed."
+                loading="lazy" decoding="async"
+              />
+            </picture>
             <div class="drop__copy">
               <p class="eyebrow">06 · Vitamin M</p>
               <h2>Iced <span>Milo</span></h2>
@@ -472,8 +660,8 @@
         <div class="story__inner" data-copy>
           <p class="eyebrow">06 · The story</p>
           <h2>Taste that <span>lingers</span></h2>
-          <p>Patyfy is a smash-burger kitchen in Thillai Nagar, Trichy. Evenings only — the flat-top runs from five till midnight.</p>
-          <p>Double smash, Nashville chicken, loaded fries, churros, and Iced Milo. Food made to be remembered on the way home.</p>
+          <p>A smash-burger kitchen in Thillai Nagar, Trichy. The flat-top runs from five till midnight.</p>
+          <p>Double smash, Nashville chicken, loaded fries, churros, Iced Milo. A taste that lingers on the way home.</p>
         </div>
       </section>
 
@@ -490,7 +678,7 @@
     </main>
 
     <footer class="site-footer">
-      <img class="footer__logo" src="./images/logo-white-256.webp" width="72" height="72" alt="Patyfy" />
+      <img class="footer__logo" src="./images/logo-white-256.webp" srcset="./images/logo-white-256.webp 256w, ./images/logo-white-512.webp 512w" sizes="72px" width="72" height="72" alt="Patyfy" decoding="async" loading="lazy" />
       <p>Patyfy · Taste that lingers</p>
       <p class="credits">The making stills were generated and retouched for this site — not shot in the Patyfy kitchen. Chicken loaded fries, Nashville chicken, churros, Milo and Iced Milo in the lineup are official Patyfy menu stills. Gemini watermarks were removed from the fries, Iced Milo, Milo and Nashville chicken stills; the official Patyfy marks were not retouched.</p>
     </footer>

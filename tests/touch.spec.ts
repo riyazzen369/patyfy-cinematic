@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, copyFileSync } from "node:fs";
 
 const KEY9 = "/workspace/outputs/patyfy/key9";
+const KEY10 = "/workspace/outputs/patyfy/key10";
 
 type LineupAPI = {
   go: (i: number, immediate?: boolean) => void;
@@ -154,4 +155,49 @@ test("android context is a touch mobile device", async ({ page }, info) => {
   expect(meta.maxTouch).toBeGreaterThan(0);
   expect(meta.ua).toContain("Android");
   expect(meta.dpr).toBeGreaterThanOrEqual(2);
+});
+
+test("key10: hero, centred mid-make, plate stop, lineup, and visit", async ({ page }, info) => {
+  test.skip(info.project.name !== "android-390", "key10 stills are the 390x844 phone frame");
+  test.setTimeout(60_000);
+  mkdirSync(KEY10, { recursive: true });
+  await page.goto("./");
+  await page.locator(".hero__logo").waitFor({ state: "visible" });
+  await page.waitForTimeout(400);
+  await expect(page.getByText(/slide down to cook/i)).toBeVisible();
+  await page.screenshot({ path: `${KEY10}/01-hero-slide-down.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __seekMakeShot: (i: number, phase?: number) => void }).__seekMakeShot(4, 1);
+  });
+  await page.waitForFunction(() => {
+    const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
+    return copies[2] ? Number(getComputedStyle(copies[2]).opacity) > 0.7 : false;
+  }, { timeout: 5_000 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${KEY10}/02-centred-mid-make.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __holdPlate: () => void }).__holdPlate();
+  });
+  await page.waitForFunction(() => (window as unknown as { __plateHeld: () => boolean }).__plateHeld(), { timeout: 5_000 });
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+  await page.screenshot({ path: `${KEY10}/03-centred-plate-stop.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __enterLineup: (i?: number, imm?: boolean) => void }).__enterLineup(2, false);
+  });
+  await page.waitForTimeout(2300);
+  await expect(page.getByRole("heading", { name: /nashville chicken/i })).toBeVisible();
+  await page.screenshot({ path: `${KEY10}/04-lineup-nashville.png`, animations: "allow" });
+
+  await page.evaluate(() => {
+    (window as unknown as { __goVisit: () => void }).__goVisit();
+  });
+  await page.waitForTimeout(400);
+  await expect(page.getByRole("heading", { name: /thillai nagar/i })).toBeVisible();
+  await expect(page.getByText(/salai rd ext, trichy/i)).toBeVisible();
+  await expect(page.getByText(/5 pm/i)).toBeVisible();
+  await page.screenshot({ path: `${KEY10}/05-visit.png`, animations: "allow" });
 });
