@@ -24,28 +24,29 @@ async function swipe(page: import("@playwright/test").Page, x: number, y1: numbe
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-test("android touch scroll moves the make and stops on the plated burger", async ({ page }, info) => {
+test("a single android swipe autoplays the make and stops on the plated burger", async ({ page }, info) => {
   test.skip(!info.project.name.startsWith("android"), "real-touch checks are the android projects");
   test.setTimeout(60_000);
   await page.goto("./");
   await page.locator(".hero__logo").waitFor({ state: "visible" });
   await expect(page.getByText(/slide down to cook/i)).toBeVisible();
-  await page.waitForTimeout(300);
+  await expect(page.locator(".make__progress")).toHaveCount(0);
+  await page.waitForFunction(() => (window as unknown as { __makeReady?: () => boolean }).__makeReady?.() === true, { timeout: 10_000 });
+  await page.waitForTimeout(200);
 
-  const y0 = await page.evaluate(() => window.scrollY);
   const box = page.viewportSize()!;
   const x = box.width / 2;
   await swipe(page, x, box.height * 0.72, box.height * 0.28);
-  await page.waitForTimeout(700);
-  const y1 = await page.evaluate(() => window.scrollY);
-  expect(y1).toBeGreaterThan(y0 + 40);
+  await page.waitForFunction(() => (window as unknown as { __makePlaying?: () => boolean }).__makePlaying?.() === true, { timeout: 2_000 });
+  const started = Date.now();
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __plateHeld?: () => boolean; __makeDone?: () => boolean };
+    return w.__plateHeld?.() === true || w.__makeDone?.() === true;
+  }, { timeout: 5_000 });
+  const elapsed = Date.now() - started;
+  expect(elapsed).toBeLessThan(5_000);
 
-  await page.evaluate(() => {
-    (window as unknown as { __holdPlate: () => void }).__holdPlate();
-  });
-  await page.waitForFunction(() => (window as unknown as { __plateHeld: () => boolean }).__plateHeld(), { timeout: 5_000 });
   await page.waitForTimeout(80);
-
   const plateCopy = await page.evaluate(() => {
     const copies = Array.from(document.querySelectorAll<HTMLElement>("[data-make] [data-copy]"));
     const last = copies[6];
@@ -53,9 +54,9 @@ test("android touch scroll moves the make and stops on the plated burger", async
   });
   expect(plateCopy).toBeGreaterThan(0.7);
   await expect(page.getByRole("heading", { name: /double smash/i }).first()).toBeVisible();
+  await expect(page.locator(".make__progress")).toHaveCount(0);
 
   const heldY = await page.evaluate(() => window.scrollY);
-  // Residual momentum / programmatic overscroll must not leave the plated burger
   await page.evaluate(() => {
     const w = window as unknown as { __lenis?: { scrollTo: (y: number, o?: object) => void } };
     const y = window.scrollY + 2500;
@@ -70,7 +71,6 @@ test("android touch scroll moves the make and stops on the plated burger", async
   expect(chapter).toBe("make");
   expect(Math.abs(afterFling - heldY)).toBeLessThan(12);
 
-  // After the hold has armed, a deliberate swipe enters the lineup
   await page.waitForTimeout(450);
   await swipe(page, x, box.height * 0.72, box.height * 0.22);
   await page.waitForFunction(() => (window as unknown as { __chapter: () => string }).__chapter() === "lineup", { timeout: 8_000 });

@@ -7,7 +7,7 @@ type LineupAPI = {
   busy: boolean;
 };
 
-test("hero shows slide-down-to-cook; logo stays; scroll does not autoplay", async ({ page }, info) => {
+test("hero shows slide-down-to-cook; logo stays; the make does not autoplay on its own", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "motion check is for the 390x844 phone frame");
   await page.goto("./");
   await page.locator(".hero__logo").waitFor({ state: "visible" });

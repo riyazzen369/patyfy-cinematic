@@ -1,8 +1,8 @@
 # Patyfy — Taste that lingers
 
-Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. Native smooth scroll (Lenis + GSAP ScrollTrigger) pins 100dvh scenes and scrubs them as the finger moves — and stops when the finger stops. There is no autoplay and no paged slideshow.
+Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. After the logo intro, a single touch, swipe, wheel or key plays the making sequence by itself — a short cinematic stills movie, not a scroll-scrubbed or playable video.
 
-The first two scroll scenes are the official logo with a “Slide down to cook” cue, then a smoky, backlit intro. The make that follows is a continuous, overlapping drop and crossfade through photoreal stills, with Ken Burns, parallax smoke and ember veils tied to scroll.
+The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays seven photoreal stills with quick cuts and crossfades, push-in Ken Burns, and steam, paced like a compressed cut of the reference reel.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 
@@ -12,7 +12,7 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-Seven master stills sit in one sticky theatre — Hold, Drop, Smash, Sear, Melt, Stack, Plate. Over-zoomed in-between crops were dropped so every frame shows a clearly centred, fully legible burger (first-build cover framing, not 128% overscan). Each incoming still crossfades with a gentle scale. Scroll is short and snappy, in the spirit of the first build: the make pin is about 4.8 viewport heights (3.8 of scroll plus the pin), Lenis uses a 0.1 touch lerp with syncTouch, and ScrollTrigger scrub is 0.55, so one or two natural swipes run the sequence. It still ends with a hard stop on the plated Double Smash — momentum cannot fling past it; a deliberate swipe is required to leave. Stills are served as responsive AVIF and WebP (720/1080/1440) with lazy loading. `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
+Seven master stills play automatically in one viewport theatre — Hold, Drop, Smash, Sear, Melt, Stack, Plate. They are preloaded and decoded before play can start, then run in about 3.9 seconds (0.55 s per beat, overlapping crossfades, no scrub bar or player UI). Scroll is locked while it plays. It rests on the plated, centred Double Smash; the next swipe opens the product lineup. Scrolling back to the top resets the movie so it can play again. Stills are served as responsive AVIF and WebP (720/1080/1440). `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
 
 The lineup is snap-paged, not scroll-scrubbed: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Each swipe advances exactly one product, which drops in alternately from the right or left with a ~1.9 s damped spring. Swipe back works. A counter and dots sit at the bottom. There is no Halal item.
 

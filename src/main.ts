@@ -207,166 +207,185 @@ function initMotion() {
   gsap.ticker.lagSmoothing(0);
 
   let heroST: ScrollTrigger | undefined;
-  let makeST: ScrollTrigger | undefined;
+  const make = document.querySelector<HTMLElement>("[data-make]");
 
+  // One-viewport intro: logo stays put. A single gesture starts the make.
   if (hero) {
     const logo = hero.querySelector("[data-hero-logo]");
     const kicker = hero.querySelector("[data-hero-kicker]");
     const scrollCue = hero.querySelector("[data-hero-scroll]");
     const moodEl = hero.querySelector<HTMLElement>("[data-hero-mood]");
-    const syncMood = (self: ScrollTrigger) => {
-      hero.classList.toggle("is-mood", self.progress >= 0.36);
-      if (moodFx) moodFx.active = self.progress >= 0.32;
-    };
-    const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: hero,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: 1.2,
-        onUpdate: syncMood,
-        onEnter: syncMood,
-        onEnterBack: syncMood,
-        onLeave: syncMood,
-      },
-    });
     gsap.set(logo, { scale: 1, opacity: 1 });
     gsap.set([kicker, scrollCue], { opacity: 1, y: 0 });
-    if (moodEl) gsap.set(moodEl, { opacity: 0 });
-    tl.to(logo, { scale: 1.04, ease: "none", duration: 0.38 }, 0)
-      .to(moodEl, { opacity: 1, ease: "none", duration: 0.42 }, 0.38)
-      .to(logo, { scale: 1.12, opacity: 0, ease: "none", duration: 0.42 }, 0.42)
-      .to(kicker, { opacity: 0, y: -14, ease: "none", duration: 0.28 }, 0.48)
-      .to(scrollCue, { opacity: 0, y: -10, ease: "none", duration: 0.28 }, 0.7)
-      .add(() => undefined, 1);
-    heroST = tl.scrollTrigger ?? undefined;
+    if (moodEl) {
+      gsap.set(moodEl, { opacity: 0.55 });
+      hero.classList.add("is-mood");
+      if (moodFx) moodFx.active = true;
+    }
   }
 
-  const make = document.querySelector<HTMLElement>("[data-make]");
+  const BEAT = 0.55;
+  const FADE = 0.28;
+  const SETTLE = 0.35;
+  const shots = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-shot]")) : [];
+  const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
+  const smoke = make?.querySelector<HTMLElement>("[data-make-smoke], .make__smoke") ?? null;
+  const kbs = shots.map((s) => s.querySelector<HTMLElement>(".make__kb") ?? s);
+  const nShots = shots.length;
+  const playDuration = nShots > 0 ? (nShots - 1) * BEAT + FADE + SETTLE : 0;
+
+  // Subtle push-ins and drifts, in the spirit of the reference reel's camera.
+  const kbMoves = [
+    { from: { scale: 1.02, x: 0, y: 6 }, to: { scale: 1.09, x: 0, y: 0 } },
+    { from: { scale: 1.08, x: 0, y: -14 }, to: { scale: 1.02, x: 0, y: 8 } },
+    { from: { scale: 1.1, x: 0, y: 4 }, to: { scale: 1.03, x: 0, y: 0 } },
+    { from: { scale: 1.03, x: 0, y: 0 }, to: { scale: 1.09, x: 0, y: -4 } },
+    { from: { scale: 1.07, x: 0, y: 4 }, to: { scale: 1.02, x: 0, y: 0 } },
+    { from: { scale: 1.02, x: 0, y: 6 }, to: { scale: 1.09, x: 0, y: 0 } },
+    { from: { scale: 1.07, x: 0, y: 0 }, to: { scale: 1.02, x: 0, y: 0 } },
+  ];
+  const smokeLevels = [0.14, 0.2, 0.3, 0.34, 0.26, 0.16, 0.07];
+
+  let makeTl: gsap.core.Timeline | null = null;
+  let makePlaying = false;
+  let makeDone = false;
+  let makeReady = false;
+  let makeProgress = 0;
+  let preloadPromise: Promise<void> = Promise.resolve();
+
+  function warmShot(i: number) {
+    if (i < 0 || i >= shots.length) return;
+    const img = shots[i].querySelector("img");
+    if (img && img.loading === "lazy") img.loading = "eager";
+  }
+
+  function markLiveShots(idx: number) {
+    shots.forEach((shot, i) => {
+      const live = Math.abs(i - idx) <= 1;
+      shot.classList.toggle("is-animating", live);
+      shot.querySelector(".make__kb")?.classList.toggle("is-animating", live);
+    });
+  }
+
+  function resetVisuals(showFirst = true) {
+    makeTl?.kill();
+    makeTl = null;
+    makeProgress = 0;
+    gsap.set(shots, { opacity: 0, y: 0, zIndex: 0 });
+    gsap.set(copies, { opacity: 0, y: 18 });
+    kbs.forEach((kb, i) => {
+      const move = kbMoves[i] ?? kbMoves[0];
+      gsap.set(kb, { scale: move.from.scale, x: move.from.x, y: move.from.y });
+    });
+    if (showFirst && shots[0]) {
+      gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
+      if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
+    }
+    if (smoke) gsap.set(smoke, { opacity: smokeLevels[0] ?? 0.14, x: 0, y: 0 });
+    markLiveShots(0);
+  }
+
+  async function decodeShots() {
+    const imgs = shots
+      .map((s) => s.querySelector("img"))
+      .filter((img): img is HTMLImageElement => !!img);
+    await Promise.all(
+      imgs.map(async (img) => {
+        img.decoding = "async";
+        img.loading = "eager";
+        if (!img.complete) {
+          await new Promise<void>((resolve) => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", () => resolve(), { once: true });
+          });
+        }
+        try {
+          if (typeof img.decode === "function") await img.decode();
+        } catch {
+          /* already in cache or decode failed; paint anyway */
+        }
+      }),
+    );
+    makeReady = true;
+  }
+
   if (make) {
-    const shots = Array.from(make.querySelectorAll<HTMLElement>("[data-shot]"));
-    const copies = Array.from(make.querySelectorAll<HTMLElement>("[data-copy]"));
-    const bar = make.querySelector<HTMLElement>("[data-progress-bar]");
-    const smoke = make.querySelector<HTMLElement>("[data-make-smoke], .make__smoke");
     const embers = make.querySelector<HTMLElement>("[data-embers]");
     if (embers) seedEmbers(embers);
+    shots.forEach((_, i) => warmShot(i));
+    resetVisuals(true);
+    preloadPromise = decodeShots();
+    void preloadPromise;
+  }
 
-    const warmShot = (i: number) => {
-      if (i < 0 || i >= shots.length) return;
-      const img = shots[i].querySelector("img");
-      if (img && img.loading === "lazy") img.loading = "eager";
-    };
-    shots.forEach((shot, i) => {
-      const img = shot.querySelector("img");
-      if (!img) return;
-      img.decoding = "async";
-      if (i >= 2) img.loading = "lazy";
-    });
-    warmShot(0);
-    warmShot(1);
-
-    const markLiveShots = (progress = 0) => {
-      const idx = Math.max(0, Math.min(shots.length - 1, Math.floor(progress * shots.length)));
-      shots.forEach((shot, i) => {
-        const live = Math.abs(i - idx) <= 1;
-        shot.classList.toggle("is-animating", live);
-        shot.querySelector(".make__kb")?.classList.toggle("is-animating", live);
-        if (live || i === idx + 2) warmShot(i);
-      });
-    };
-
-    gsap.set(shots, { opacity: 0, y: 0 });
-    gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
-    gsap.set(copies, { opacity: 0, y: 22 });
-    if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
-    const kbs = shots.map((s) => s.querySelector<HTMLElement>(".make__kb") ?? s);
-    kbs.forEach((kb) => {
-      gsap.set(kb, { scale: 1.08, x: 0, y: 0 });
-    });
-
-    const n = shots.length;
-    const beat = 1;
-    const fade = 0.42;
-    const hold = 0.4;
-    // First-build used n viewport heights for 7 stills (800vh section).
-    // Compress further so one or two natural swipes run the whole make.
-    const makeSpan = () => window.innerHeight * 3.8;
+  function buildMakeTimeline() {
     const tl = gsap.timeline({
-      scrollTrigger: {
-        trigger: make,
-        start: "top top",
-        end: () => "+=" + makeSpan(),
-        scrub: 0.55,
-        onUpdate: (self) => {
-          markLiveShots(self.progress);
-          if (self.progress >= 0.7) {
-            const firstProduct = document.querySelector<HTMLImageElement>("[data-drop] img");
-            if (firstProduct && firstProduct.loading === "lazy") firstProduct.loading = "eager";
-          }
-          if (self.progress >= 0.97) {
-            (window as Window & { __maybeHold?: () => void }).__maybeHold?.();
-          }
-        },
-        onLeave: () => {
-          (window as Window & { __maybeHold?: () => void }).__maybeHold?.();
-        },
+      paused: true,
+      onUpdate: () => {
+        makeProgress = playDuration ? tl.time() / playDuration : 1;
       },
     });
-
-    for (let i = 0; i < n; i++) {
-      const t0 = i * beat;
+    for (let i = 0; i < nShots; i++) {
+      const t0 = i * BEAT;
       const kb = kbs[i];
+      const move = kbMoves[i] ?? kbMoves[0];
+      const beatDur = i === nShots - 1 ? BEAT + FADE + SETTLE : BEAT + FADE * 0.25;
       if (kb) {
-        if (i === n - 1) {
-          tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.03, x: 0, y: 0, ease: "none", duration: beat + hold }, t0);
-        } else {
-          tl.fromTo(kb, { scale: 1.08, x: 0, y: 0 }, { scale: 1.02, x: 0, y: 0, ease: "none", duration: beat }, t0);
-        }
+        tl.fromTo(kb, { ...move.from }, { ...move.to, ease: "power1.inOut", duration: beatDur }, t0);
       }
-      const beatIndex = Number(shots[i].dataset.beat ?? Math.floor(i / 2));
       if (i === 0) {
-        if (copies[0]) tl.to(copies[0], { opacity: 1, y: 0, duration: fade * 0.4, ease: "none" }, 0);
+        tl.set(shots[0], { opacity: 1, y: 0, zIndex: 1 }, 0);
+        if (copies[0]) tl.set(copies[0], { opacity: 1, y: 0 }, 0);
+        tl.call(() => markLiveShots(0), undefined, 0);
       } else {
+        const fade = i === 2 ? 0.16 : FADE;
         tl.set(shots[i], { zIndex: i + 1 }, t0);
         tl.fromTo(
           shots[i],
-          { opacity: 0, y: "-16%" },
-          { opacity: 1, y: "0%", duration: fade, ease: "none" },
+          { opacity: 0 },
+          { opacity: 1, duration: fade, ease: "power2.inOut" },
           t0,
         );
-        tl.to(shots[i - 1], { opacity: 0, y: "8%", duration: fade, ease: "none" }, t0);
-        const prevBeat = Number(shots[i - 1].dataset.beat ?? Math.floor((i - 1) / 2));
-        if (beatIndex !== prevBeat && copies[beatIndex] && copies[prevBeat]) {
-          tl.to(copies[beatIndex], { opacity: 1, y: 0, duration: fade, ease: "none" }, t0);
-          tl.to(copies[prevBeat], { opacity: 0, y: -16, duration: fade * 0.85, ease: "none" }, t0);
+        tl.to(shots[i - 1], { opacity: 0, duration: fade, ease: "power2.inOut" }, t0);
+        if (copies[i] && copies[i - 1]) {
+          tl.fromTo(copies[i], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: fade, ease: "power2.out" }, t0);
+          tl.to(copies[i - 1], { opacity: 0, y: -12, duration: fade * 0.85, ease: "power2.in" }, t0);
         }
+        tl.call(() => markLiveShots(i), undefined, t0);
+      }
+      if (smoke && smokeLevels[i] != null) {
+        tl.to(smoke, { opacity: smokeLevels[i], duration: BEAT, ease: "none" }, t0);
       }
     }
-
-    if (bar) {
-      tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, ease: "none", duration: (n - 1) * beat + fade }, 0);
-    }
-    tl.to({}, { duration: hold }, n);
-
-    makeST = tl.scrollTrigger ?? undefined;
-
     if (smoke) {
-      const smokeLevels = [0.14, 0.2, 0.28, 0.32, 0.28, 0.18, 0.08];
-      smokeLevels.forEach((op, i) => {
-        if (i < n) tl.to(smoke, { opacity: op, duration: beat, ease: "none" }, i * beat);
-      });
-      tl.to(smoke, { opacity: 0.05, duration: hold, ease: "none" }, n);
-      gsap.to(smoke, {
-        y: -48,
-        x: 16,
-        ease: "none",
-        scrollTrigger: {
-          trigger: make,
-          start: "top top",
-          end: () => "+=" + makeSpan(),
-          scrub: 0.55,
-        },
-      });
+      tl.to(smoke, { y: -36, x: 12, duration: playDuration, ease: "none" }, 0);
+    }
+    tl.to({}, { duration: SETTLE }, (nShots - 1) * BEAT + FADE);
+    return tl;
+  }
+
+  function showMakeShot(index: number) {
+    const i = Math.max(0, Math.min(nShots - 1, index));
+    makeTl?.kill();
+    makeTl = null;
+    makePlaying = false;
+    shots.forEach((shot, s) => {
+      gsap.set(shot, { opacity: s === i ? 1 : 0, y: 0, zIndex: s === i ? 2 : 0 });
+    });
+    copies.forEach((copy, s) => {
+      gsap.set(copy, { opacity: s === i ? 1 : 0, y: 0 });
+    });
+    kbs.forEach((kb, s) => {
+      const move = kbMoves[s] ?? kbMoves[0];
+      const at = s === i ? move.to : move.from;
+      gsap.set(kb, { scale: at.scale, x: at.x, y: at.y });
+    });
+    if (smoke) gsap.set(smoke, { opacity: smokeLevels[i] ?? 0.1, x: 0, y: 0 });
+    markLiveShots(i);
+    makeProgress = nShots <= 1 ? 1 : i / (nShots - 1);
+    if (i === nShots - 1) {
+      makeDone = true;
+      makeProgress = 1;
     }
   }
 
@@ -402,27 +421,25 @@ function initMotion() {
     }, ms);
   }
 
+  let makeAnchorY = 0;
+  function captureMakeAnchor() {
+    if (!make || make.classList.contains("is-active")) return;
+    makeAnchorY = Math.round(make.offsetTop);
+  }
   function plateY() {
-    if (!makeST) return 0;
-    // Well inside the sticky range, after the plated burger has fully landed (fade ends ~0.91).
-    const p = 0.985;
-    return makeST.start + (makeST.end - makeST.start) * p;
+    if (makeAnchorY) return makeAnchorY;
+    if (!make) return 0;
+    return Math.round(make.offsetTop || (hero?.offsetHeight ?? window.innerHeight));
   }
 
   let snappingPlate = false;
   function snapPlate() {
-    if (snappingPlate) return;
+    if (snappingPlate || !make) return;
     const y = plateY();
-    if (Math.abs((window.scrollY || 0) - y) < 1) return;
+    if (Math.abs((window.scrollY || 0) - y) < 2) return;
     snappingPlate = true;
     lenis.scrollTo(y, { immediate: true, force: true });
     window.scrollTo(0, y);
-    if (makeST) {
-      makeST.scroll(y);
-      const tw = makeST.getTween?.();
-      if (tw) tw.progress(1);
-      if (makeST.animation) makeST.animation.progress(1);
-    }
     ScrollTrigger.update();
     snappingPlate = false;
   }
@@ -450,13 +467,30 @@ function initMotion() {
     window.scrollTo(0, y);
   }
 
+  function finishMake() {
+    makePlaying = false;
+    makeDone = true;
+    makeProgress = 1;
+    make?.classList.remove("is-playing");
+    showMakeShot(nShots - 1);
+    holdPlate();
+  }
+
   function holdPlate() {
-    if (plateReleased || mode === "lineup") return;
+    if (mode === "lineup") return;
     if (performance.now() < gateCoolUntil) return;
     const already = plateHeld;
+    makePlaying = false;
+    makeDone = true;
+    makeProgress = 1;
     plateHeld = true;
     plateReleased = false;
     mode = "make";
+    make?.classList.remove("is-playing");
+    showMakeShot(nShots - 1);
+    captureMakeAnchor();
+    setStage(make);
+    setLocked(true);
     snapPlate();
     setPlateHold(true);
     if (!already) {
@@ -467,17 +501,58 @@ function initMotion() {
     }
   }
 
-  function releasePlateBack() {
-    if (!plateHeld) return;
+  function resetMake() {
+    makeTl?.kill();
+    makeTl = null;
+    makePlaying = false;
+    makeDone = false;
+    makeProgress = 0;
     plateHeld = false;
     plateArmed = false;
     plateReleased = false;
+    make?.classList.remove("is-playing");
+    resetVisuals(true);
+  }
+
+  function returnToHero() {
+    resetMake();
     mode = "scroll";
     setPlateHold(false);
-    gateCoolUntil = performance.now() + 420;
-    const y = Math.max(0, plateY() - Math.round(window.innerHeight * 0.18));
+    setLocked(false);
+    setStage(null);
+    gateCoolUntil = performance.now() + 280;
     lenis.start();
-    lenis.scrollTo(y, { duration: 0.4 });
+    lenis.scrollTo(0, { immediate: true, force: true });
+    window.scrollTo(0, 0);
+  }
+
+  function releasePlateBack() {
+    if (!plateHeld && !makeDone) return;
+    pulse();
+    returnToHero();
+  }
+
+  async function startMake() {
+    if (makePlaying || mode === "lineup" || mode === "rest" || plateReleased) return;
+    if (makeDone || plateHeld) return;
+    makePlaying = true;
+    makeDone = false;
+    plateReleased = false;
+    plateHeld = false;
+    plateArmed = false;
+    mode = "make";
+    make?.classList.add("is-playing");
+    captureMakeAnchor();
+    setStage(make);
+    setLocked(true);
+    setPlateHold(true);
+    snapPlate();
+    if (!makeReady) await preloadPromise;
+    if (!makePlaying || mode !== "make") return;
+    resetVisuals(true);
+    makeTl = buildMakeTimeline();
+    makeTl.eventCallback("onComplete", finishMake);
+    makeTl.play(0);
   }
 
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
@@ -646,8 +721,12 @@ function initMotion() {
   function returnToPlate() {
     mode = "make";
     plateReleased = false;
-    setLocked(false);
-    setStage(null);
+    makeDone = true;
+    makePlaying = false;
+    showMakeShot(nShots - 1);
+    captureMakeAnchor();
+    setStage(make);
+    setLocked(true);
     setPlateHold(true);
     plateHeld = true;
     plateArmed = false;
@@ -673,6 +752,14 @@ function initMotion() {
 
   function intent(dir: 1 | -1) {
     if (cooldown) return;
+    if (makePlaying) return;
+    if (!makeDone && !plateHeld && mode !== "lineup" && mode !== "rest") {
+      if (dir === 1) {
+        pulse();
+        void startMake();
+      }
+      return;
+    }
     if (plateHeld && mode !== "lineup") {
       if (!plateArmed) return;
       if (dir === 1) {
@@ -711,21 +798,20 @@ function initMotion() {
     }
   }
 
-  function maybeHoldFromScroll() {
-    if (plateReleased || mode === "lineup" || mode === "rest") return;
-    if (!makeST || performance.now() < gateCoolUntil) return;
-    if (makeST.progress >= 0.96 || window.scrollY >= plateY() - 1) holdPlate();
-  }
-
   lenis.on("scroll", () => {
     ScrollTrigger.update();
-    maybeHoldFromScroll();
     if (plateHeld && mode !== "lineup") snapPlate();
+    if (!makePlaying && mode !== "lineup" && mode !== "rest" && (window.scrollY || 0) < 24) {
+      if (makeDone) resetMake();
+    }
   });
   window.addEventListener(
     "scroll",
     () => {
       if (plateHeld && mode !== "lineup") snapPlate();
+      if (!makePlaying && mode !== "lineup" && mode !== "rest" && (window.scrollY || 0) < 24) {
+        if (makeDone) resetMake();
+      }
     },
     { passive: true },
   );
@@ -734,6 +820,17 @@ function initMotion() {
   document.addEventListener(
     "wheel",
     (e) => {
+      if (makePlaying) {
+        e.preventDefault();
+        return;
+      }
+      if (!makeDone && !plateHeld && mode !== "lineup" && mode !== "rest") {
+        if (e.deltaY > 0) {
+          e.preventDefault();
+          intent(1);
+        }
+        return;
+      }
       if (plateHeld || mode === "lineup") {
         e.preventDefault();
         if (apiLineup.busy || cooldown) return;
@@ -748,11 +845,6 @@ function initMotion() {
         e.preventDefault();
         if (!cooldown) intent(-1);
         return;
-      }
-      // Kill leftover momentum as the plated burger lands, before it can fling into the lineup.
-      if (makeST && e.deltaY > 0 && makeST.progress >= 0.96) {
-        e.preventDefault();
-        holdPlate();
       }
     },
     { passive: false },
@@ -777,12 +869,21 @@ function initMotion() {
   function pointerEnded(x: number, y: number) {
     if (!ptrDown) return;
     ptrDown = false;
-    if (!(plateHeld || mode === "lineup" || mode === "rest")) return;
+    if (makePlaying) return;
     const now = performance.now();
     if (now - lastGestureAt < 350) return;
     const dx = x - ptrX;
     const dy = y - ptrY;
     const dist = Math.hypot(dx, dy);
+    const idle = !makeDone && !plateHeld && mode !== "lineup" && mode !== "rest";
+    if (idle) {
+      // One touch or a downward swipe starts the cinematic make.
+      if (dist < 18 || dy < -24 || (Math.abs(dx) > 24 && dx < 0)) {
+        lastGestureAt = now;
+        intent(1);
+      }
+      return;
+    }
     const need = plateHeld && mode !== "lineup" ? 56 : 40;
     if (dist < need) return;
     const dir: 1 | -1 = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 1 : -1) : dx < 0 ? 1 : -1;
@@ -811,7 +912,8 @@ function initMotion() {
   document.addEventListener(
     "touchmove",
     (e) => {
-      if (plateHeld || mode === "lineup") e.preventDefault();
+      if (makePlaying || plateHeld || mode === "lineup") e.preventDefault();
+      else if (!makeDone && mode !== "rest" && (window.scrollY || 0) < window.innerHeight * 0.6) e.preventDefault();
     },
     { passive: false },
   );
@@ -835,12 +937,25 @@ function initMotion() {
   );
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "PageDown") {
+    if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " " || e.key === "Spacebar") {
+      if (makePlaying) {
+        e.preventDefault();
+        return;
+      }
+      if (!makeDone && !plateHeld && mode !== "lineup" && mode !== "rest") {
+        e.preventDefault();
+        intent(1);
+        return;
+      }
       if (plateHeld || mode === "lineup") {
         e.preventDefault();
         intent(1);
       }
     } else if (e.key === "ArrowUp" || e.key === "PageUp") {
+      if (makePlaying) {
+        e.preventDefault();
+        return;
+      }
       if (plateHeld || mode === "lineup" || (mode === "rest" && story && window.scrollY <= story.offsetTop + 8)) {
         e.preventDefault();
         intent(-1);
@@ -862,11 +977,9 @@ function initMotion() {
           setLocked(false);
           setStage(null);
         }
-        plateReleased = false;
-        plateHeld = false;
+        resetMake();
         mode = "scroll";
-        setPlateHold(false);
-        if (make) lenis.scrollTo(make, { duration: 0.9 });
+        void startMake();
       }
     });
   });
@@ -893,37 +1006,22 @@ function initMotion() {
   function chapter(): Chapter {
     if (mode === "lineup") return "lineup";
     if (mode === "rest") return "rest";
-    if (plateHeld) return "make";
-    const y = window.scrollY || 0;
-    if (heroST && y < heroST.end - 8) return heroST.progress < 0.42 ? "hero" : "mood";
-    if (makeST && y <= makeST.end + 2) return "make";
-    return "rest";
+    if (makePlaying || plateHeld || makeDone) return "make";
+    return "hero";
   }
 
-  function seekST(st: ScrollTrigger | undefined, progress: number, immediate = true) {
-    if (!st) return;
-    const p = Math.max(0, Math.min(1, progress));
-    const y = st.start + (st.end - st.start) * p;
-    if (immediate) {
-      lenis.scrollTo(y, { immediate: true, force: true });
-      window.scrollTo(0, y);
-      st.scroll(y);
-      ScrollTrigger.update();
-      const tw = st.getTween?.();
-      if (tw) tw.progress(1);
-      if (st.animation) st.animation.progress(p);
-    } else {
-      lenis.scrollTo(y);
-    }
-    if (st === makeST && p >= 0.97) holdPlate();
-    else if (st === makeST && p < 0.96) {
-      plateReleased = false;
-    }
+  function openMakeStage() {
+    mode = "make";
+    captureMakeAnchor();
+    setStage(make);
+    setLocked(true);
+    setPlateHold(true);
+    snapPlate();
   }
 
   const win = window as Window & {
     __lenis?: Lenis;
-    __makeST?: ScrollTrigger;
+    __makeST?: { progress: number };
     __heroST?: ScrollTrigger;
     __lineup?: LineupAPI;
     __chapter?: () => Chapter;
@@ -936,28 +1034,51 @@ function initMotion() {
     __goRest?: () => void;
     __goVisit?: () => void;
     __maybeHold?: () => void;
+    __playMake?: () => void;
+    __makeReady?: () => boolean;
+    __makePlaying?: () => boolean;
+    __makeDone?: () => boolean;
+    __makeDuration?: number;
   };
   win.__lenis = lenis;
-  win.__makeST = makeST;
+  win.__makeST = { get progress() { return makeProgress; } };
   win.__heroST = heroST;
   win.__lineup = apiLineup;
   win.__chapter = chapter;
-  win.__seekMake = (p, immediate = true) => seekST(makeST, p, immediate);
-  win.__seekHero = (p, immediate = true) => seekST(heroST, p, immediate);
-  win.__seekMakeShot = (index, phase = 1) => {
-    if (!makeST) return;
-    const fade = 0.42;
-    const n = document.querySelectorAll("[data-make] [data-shot]").length;
-    const hold = 0.4;
-    const t = index <= 0 ? 0 : (phase <= 0 ? index : index + Math.min(1, phase) * fade);
-    const dur = n + hold;
-    seekST(makeST, Math.max(0, Math.min(1, t / dur)), true);
+  win.__seekMake = (p) => {
+    const clamped = Math.max(0, Math.min(1, p));
+    if (clamped >= 0.97) {
+      holdPlate();
+      return;
+    }
+    plateReleased = false;
+    makeDone = false;
+    makePlaying = false;
+    const idx = Math.round(clamped * Math.max(0, nShots - 1));
+    showMakeShot(idx);
+    openMakeStage();
+  };
+  win.__seekHero = () => {
+    returnToHero();
+  };
+  win.__seekMakeShot = (index, _phase = 1) => {
+    plateReleased = false;
+    makePlaying = false;
+    showMakeShot(index);
+    if (index >= nShots - 1) holdPlate();
+    else {
+      makeDone = false;
+      plateHeld = false;
+      openMakeStage();
+    }
   };
   win.__plateHeld = () => plateHeld;
-  win.__holdPlate = () => {
-    seekST(makeST, 1, true);
-    holdPlate();
-  };
+  win.__holdPlate = () => holdPlate();
+  win.__playMake = () => { resetMake(); void startMake(); };
+  win.__makeReady = () => makeReady;
+  win.__makePlaying = () => makePlaying;
+  win.__makeDone = () => makeDone;
+  win.__makeDuration = playDuration;
   win.__enterLineup = (i = 0, immediate = false) => enterLineup(i, immediate);
   win.__goRest = () => goRest();
   win.__goVisit = () => {
@@ -977,7 +1098,7 @@ function initMotion() {
       window.scrollTo(0, y);
     }
   };
-  win.__maybeHold = maybeHoldFromScroll;
+  win.__maybeHold = () => undefined;
 
   window.addEventListener("load", () => ScrollTrigger.refresh(), { passive: true });
   let resizeTick = 0;

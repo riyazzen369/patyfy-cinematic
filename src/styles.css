@@ -220,7 +220,8 @@ h2 span {
 /* Hero — two sticky intro beats (logo, then smoky mood) */
 .hero {
   position: relative;
-  height: 240vh;
+  height: 100dvh;
+  height: 100svh;
 }
 .hero__stage {
   position: sticky;
@@ -551,10 +552,11 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 }
 
 
-/* Making sequence — sticky 9:16 theatre, scroll-scrubbed coverage, holds on the plate */
+/* Making sequence — one-viewport theatre, autoplays after a single gesture, rests on the plate */
 .make {
   position: relative;
-  height: calc(100vh * 4.8);
+  height: 100dvh;
+  height: 100svh;
   background: #000;
 }
 .make__pin {
@@ -565,7 +567,8 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   overflow: hidden;
   background: #000;
 }
-.make.is-held .make__pin {
+.make.is-held .make__pin,
+.make.is-playing .make__pin {
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -670,14 +673,14 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   right: 0;
   bottom: 0;
   z-index: 3;
-  padding: 0 1.25rem calc(2.6rem + env(safe-area-inset-bottom));
+  padding: 0 1.25rem calc(1.6rem + env(safe-area-inset-bottom));
   pointer-events: none;
 }
 .make__copy {
   position: absolute;
   left: 1.25rem;
   right: 1.25rem;
-  bottom: calc(2.6rem + env(safe-area-inset-bottom));
+  bottom: calc(1.6rem + env(safe-area-inset-bottom));
   opacity: 0;
 }
 .make__copy:first-child { opacity: 1; }
@@ -689,24 +692,6 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 .make__copy .eyebrow,
 .make__copy .lede {
   text-shadow: 0 0.14em 0.45em rgba(0, 0, 0, 0.72);
-}
-.make__progress {
-  position: absolute;
-  left: 1.25rem;
-  right: 1.25rem;
-  bottom: calc(1.05rem + env(safe-area-inset-bottom));
-  height: 1px;
-  background: rgba(255, 255, 255, 0.16);
-  z-index: 4;
-  pointer-events: none;
-}
-.make__progress-bar {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--red);
-  transform: scaleX(0);
-  transform-origin: left center;
 }
 .make__count {
   position: absolute;
@@ -796,7 +781,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
 .make__smoke, .make__embers { z-index: 15; }
 .make__scrim { z-index: 16; }
 .make__hud { z-index: 20; }
-.make__chip, .make__progress, .make__count, .make__tick, .make__frame { z-index: 21; }
+.make__chip, .make__count, .make__tick, .make__frame { z-index: 21; }
 .make__copy {
   filter: none;
 }
@@ -1080,7 +1065,6 @@ html.is-locked .showcase:not(.is-active) {
   .make__hud { padding-inline: 2.4rem; }
   .make__chip { left: 2.4rem; }
   .make__copy { left: 2.4rem; right: 2.4rem; }
-  .make__progress { left: 2.4rem; right: 2.4rem; }
   h2 { font-size: clamp(3.4rem, 9vw, 7rem); }
   .lede { font-size: 1.15rem; max-width: 32ch; }
   .hero__logo-wrap { width: min(54vw, 26rem); }
@@ -1130,7 +1114,6 @@ html.is-locked .showcase:not(.is-active) {
   .visit { padding-inline: 4.5rem; }
   .make__chip { left: 4.5rem; padding-inline: 0; }
   .make__copy { left: 4.5rem; right: 40%; }
-  .make__progress { left: 4.5rem; right: 4.5rem; }
   .make__ctrl { right: 4.5rem; }
   .make__copy h2 { font-size: clamp(4rem, 7vw, 7.2rem); }
   .showcase__pin { padding-inline: 4.5rem; }
@@ -1186,7 +1169,7 @@ html.is-locked .showcase:not(.is-active) {
     pointer-events: auto;
   }
   .make__img { animation: none !important; transform: none !important; }
-  .make__fx, .make__grain, .make__leak, .make__progress, .make__tick,
+  .make__fx, .make__grain, .make__leak, .make__tick,
   .make__count, .make__hint, .make__smoke-veil { display: none; }
   .hero__mood, .hero__fx, .hero__embers, .make__sweep { display: none; }
   .hero__dot, .hero__chevron { animation: none; }
