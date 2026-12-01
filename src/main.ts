@@ -8,6 +8,16 @@ import { FilmGL, FILM_SECONDS, KEY_FRAMES, KEY_STARTS, CAPTION_STARTS, TRANSITIO
 gsap.registerPlugin(ScrollTrigger);
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Fallback-only images (masters, DOM smoke) ship as data-src so they cost nothing at load. */
+function hydrateLazy(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>("[data-src],[data-srcset]").forEach((el) => {
+    const ss = el.getAttribute("data-srcset");
+    if (ss) { el.setAttribute("srcset", ss); el.removeAttribute("data-srcset"); }
+    const sr = el.getAttribute("data-src");
+    if (sr) { el.setAttribute("src", sr); el.removeAttribute("data-src"); }
+  });
+}
+
 const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-btn]");
 const mobileNav = document.querySelector<HTMLElement>("[data-mobile-nav]");
 
@@ -152,6 +162,7 @@ type Chapter = "hero" | "mood" | "make" | "lineup" | "rest";
 
 if (reduced) {
   document.documentElement.classList.add("is-reduced");
+  hydrateLazy(document);
   const items = Array.from(document.querySelectorAll<HTMLElement>("[data-drop]"));
   const api: LineupAPI = {
     go: () => undefined,
@@ -189,8 +200,9 @@ function initMotion() {
     moodFx = new MoodFX(moodCanvas);
     const bootMood = () => { void moodFx?.preload(); };
     const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(bootMood, { timeout: 1800 });
-    else setTimeout(bootMood, 900);
+    const later = () => (ric ? ric(bootMood, { timeout: 4000 }) : setTimeout(bootMood, 1500));
+    if (document.readyState === "complete") later();
+    else window.addEventListener("load", later, { once: true });
   }
   const heroEmbers = hero?.querySelector<HTMLElement>("[data-hero-embers]");
   if (heroEmbers) seedEmbers(heroEmbers, "hero__ember");
@@ -252,6 +264,7 @@ function initMotion() {
   let makeReady = false;
   let makeProgress = 0;
   let preloadPromise: Promise<void> = Promise.resolve();
+  let ensurePreload: () => Promise<void> = () => preloadPromise;
 
   const filmCanvas = make?.querySelector<HTMLCanvasElement>("[data-make-film]") ?? null;
   // Prefer the real-time WebGL renderer (camera, parallax, steam, sparks); fall back to plain 2D.
@@ -505,11 +518,31 @@ function initMotion() {
   if (make) {
     const embers = make.querySelector<HTMLElement>("[data-embers]");
     if (embers) seedEmbers(embers);
-    if (filmGL) warmShot(0); // the GL film draws from its own key stills; masters are only a fallback
-    else shots.forEach((_, i) => warmShot(i));
+    if (filmGL) {
+      // GL film draws from its own key stills; masters/DOM smoke are never fetched.
+    } else {
+      hydrateLazy(make);
+      shots.forEach((_, i) => warmShot(i));
+    }
     resetVisuals(true);
-    preloadPromise = decodeShots();
-    void preloadPromise;
+    // Start fetching the film after the page is loaded and idle (or on first touch), so the
+    // logo (LCP) and main thread are never contending with ~1 MB of stills + GPU uploads.
+    let preloadStarted = false;
+    ensurePreload = () => {
+      if (!preloadStarted) {
+        preloadStarted = true;
+        preloadPromise = decodeShots();
+      }
+      return preloadPromise;
+    };
+    const kick = () => { void ensurePreload(); };
+    const ric2 = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const arm = () => (ric2 ? ric2(kick, { timeout: 2500 }) : setTimeout(kick, 1200));
+    if (document.readyState === "complete") arm();
+    else window.addEventListener("load", arm, { once: true });
+    ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) =>
+      window.addEventListener(ev, kick, { once: true, passive: true }),
+    );
   }
 
   function buildMakeTimeline() {
@@ -734,13 +767,24 @@ function initMotion() {
     plateHeld = false;
     plateArmed = false;
     mode = "make";
+    // sticky -> fixed moves the pin in layout; bridge it with a one-frame transform so the
+    // switch is not reported as a layout shift (CLS) while looking identical.
+    const pin = make?.querySelector<HTMLElement>(".make__pin") ?? null;
+    const topBefore = pin ? pin.getBoundingClientRect().top : 0;
     make?.classList.add("is-playing");
     captureMakeAnchor();
     setStage(make);
     setLocked(true);
     setPlateHold(true);
     snapPlate();
-    if (!makeReady) await preloadPromise;
+    if (pin) {
+      const d = topBefore - pin.getBoundingClientRect().top;
+      if (Math.abs(d) > 1) {
+        pin.style.transform = `translate3d(0,${d}px,0)`;
+        requestAnimationFrame(() => { pin.style.transform = ""; });
+      }
+    }
+    if (!makeReady) await ensurePreload();
     if (!makePlaying || mode !== "make") return;
     resetVisuals(true);
     make?.classList.add("is-playing", "is-filming");
@@ -1260,6 +1304,7 @@ function initMotion() {
     returnToHero();
   };
   win.__seekMakeShot = (index, _phase = 1) => {
+    hydrateLazy(document);
     plateReleased = false;
     makePlaying = false;
     showMakeShot(index);
