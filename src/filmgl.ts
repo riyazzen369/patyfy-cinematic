@@ -12,15 +12,15 @@
  */
 
 /** Total film length in seconds. */
-export const FILM_SECONDS = 7.9;
+export const FILM_SECONDS = 6.5;
 /** The eight key stills (frame numbers in public/images/make/seq): hold, drop, raw ball, smash, sear, melt, stack, plate. */
 export const KEY_FRAMES = [0, 5, 9, 14, 19, 24, 29, 34];
 /** When each key still takes over (seconds). Transitions are centred on these times. */
-export const KEY_STARTS = [0, 0.95, 1.95, 3.1, 4.2, 5.2, 6.1, 7.0];
+export const KEY_STARTS = [0, 0.78, 1.6, 2.55, 3.45, 4.28, 5.02, 5.75];
 /** Which caption (0..6) each key belongs to: the raw ball shares "The drop". */
 export const KEY_CAPTION = [0, 1, 1, 2, 3, 4, 5, 6];
 /** Length of the zoom-through / smoke dissolve between two stills. */
-export const TRANSITION = 0.5;
+export const TRANSITION = 0.44;
 /** Caption start times derived from the keys (first key of each caption). */
 export const CAPTION_STARTS = KEY_CAPTION.reduce<number[]>((acc, c, k) => {
   if (acc[c] === undefined) acc[c] = KEY_STARTS[k];
@@ -184,10 +184,10 @@ const STRIDE = 7;
 
 /** One-off moments (film seconds) that fire while the film plays forward. */
 const MOMENTS = [
-  { t: 2.15, kind: "land" },   // the raw ball meets the steel
-  { t: 3.25, kind: "press" },  // the smash press lands (punches through the transition)
-  { t: 4.35, kind: "sear" },   // crust starts to sing
-  { t: 6.3, kind: "stack" },   // a last puff as the burger is built
+  { t: 1.8, kind: "land" },   // the raw ball meets the steel
+  { t: 2.68, kind: "press" },  // the smash press lands (punches through the transition)
+  { t: 3.58, kind: "sear" },   // crust starts to sing
+  { t: 5.2, kind: "stack" },   // a last puff as the burger is built
 ] as const;
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -406,11 +406,11 @@ export class FilmGL {
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.steamBoost = Math.max(0, this.steamBoost - dt * 0.45);
 
-    const rate = 2.5 + (ft >= 3.1 ? 2.5 : 0) + this.steamBoost * 5;
+    const rate = 2.5 + (ft >= 2.55 ? 2.5 : 0) + this.steamBoost * 5;
     const spawn = rate * dt;
     const whole = Math.floor(spawn);
     this.spawnSteam(whole + (Math.random() < spawn - whole ? 1 : 0));
-    if (ft >= 4.2 && ft < 6.2 && Math.random() < dt * 14) this.spawnSparks(1, 0.5, 0.74, 0.2);
+    if (ft >= 3.45 && ft < 5.1 && Math.random() < dt * 14) this.spawnSparks(1, 0.5, 0.74, 0.2);
 
     for (let i = this.steam.length - 1; i >= 0; i--) {
       const s = this.steam[i];

@@ -367,7 +367,7 @@ function initMotion() {
     copies.forEach((copy, i) => {
       const start = CAPTION_STARTS[i] ?? 0;
       const next = i < n - 1 ? (CAPTION_STARTS[i + 1] ?? FILM_DURATION) : FILM_DURATION;
-      const fade = 0.38;
+      const fade = 0.3;
       if (i === 0) {
         tl.set(copy, { opacity: 1, y: 0 }, 0);
       } else {
