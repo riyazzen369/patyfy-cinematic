@@ -3,18 +3,19 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { FilmGL, FILM_SECONDS, KEY_FRAMES, KEY_STARTS, CAPTION_STARTS, TRANSITION } from "./filmgl";
+import { VideoFilm } from "./videofilm";
+import { FILM_FRAMES, FILM_FPS, FILM_SECONDS, CAPTION_STARTS } from "./filmdata";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** Fallback-only images (masters, DOM smoke) ship as data-src so they cost nothing at load. */
-function hydrateLazy(root: ParentNode) {
-  root.querySelectorAll<HTMLElement>("[data-src],[data-srcset]").forEach((el) => {
-    const ss = el.getAttribute("data-srcset");
-    if (ss) { el.setAttribute("srcset", ss); el.removeAttribute("data-srcset"); }
-    const sr = el.getAttribute("data-src");
-    if (sr) { el.setAttribute("src", sr); el.removeAttribute("data-src"); }
+/** Deferred images ship as data-src (film fallback stills as data-fb-src) so they cost nothing at load. */
+function hydrateLazy(root: ParentNode, prefix = "data-") {
+  root.querySelectorAll<HTMLElement>(`[${prefix}src],[${prefix}srcset]`).forEach((el) => {
+    const ss = el.getAttribute(`${prefix}srcset`);
+    if (ss) { el.setAttribute("srcset", ss); el.removeAttribute(`${prefix}srcset`); }
+    const sr = el.getAttribute(`${prefix}src`);
+    if (sr) { el.setAttribute("src", sr); el.removeAttribute(`${prefix}src`); }
   });
 }
 
@@ -162,6 +163,7 @@ type Chapter = "hero" | "mood" | "make" | "lineup" | "rest";
 if (reduced) {
   document.documentElement.classList.add("is-reduced");
   hydrateLazy(document);
+  hydrateLazy(document, "data-fb-");
   const items = Array.from(document.querySelectorAll<HTMLElement>("[data-drop]"));
   const api: LineupAPI = {
     go: () => undefined,
@@ -240,26 +242,12 @@ function initMotion() {
     }
   }
 
-  // 37 baked frames exist for the plain-2D fallback; the WebGL film uses only the 8 key stills (KEY_FRAMES).
-  // The raw-ball still (f_08–f_13) sits inside the Drop beat, just before the press.
-  const FILM_COUNT = 37;
+  // The opening film is the owner's AI video, baked to FILM_FRAMES frames (see src/videofilm.ts).
   const FILM_DURATION = FILM_SECONDS;
   const playDuration = FILM_DURATION;
-  // 2D fallback: film time -> baked frame, piecewise through the key stills.
-  const KEY_TIME_FRAMES: Array<[number, number]> = [...KEY_STARTS.map((st, k): [number, number] => [st, KEY_FRAMES[k]]), [FILM_SECONDS, FILM_COUNT - 1]];
-  function timeToFrame(t: number) {
-    for (let k = 0; k < KEY_TIME_FRAMES.length - 1; k++) {
-      const [t0, f0] = KEY_TIME_FRAMES[k];
-      const [t1, f1] = KEY_TIME_FRAMES[k + 1];
-      if (t <= t1) return f0 + (f1 - f0) * Math.max(0, (t - t0) / (t1 - t0));
-    }
-    return FILM_COUNT - 1;
-  }
   const shots = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-shot]")) : [];
   const copies = make ? Array.from(make.querySelectorAll<HTMLElement>("[data-copy]")) : [];
-  const smoke = make?.querySelector<HTMLElement>("[data-make-smoke], .make__smoke") ?? null;
   const kbs = shots.map((s) => s.querySelector<HTMLElement>(".make__kb") ?? s);
-  const smokeLevels = [0.14, 0.2, 0.3, 0.34, 0.26, 0.16, 0.08];
 
   let makeTl: gsap.core.Timeline | null = null;
   let makePlaying = false;
@@ -270,112 +258,25 @@ function initMotion() {
   let ensurePreload: () => Promise<void> = () => preloadPromise;
 
   const filmCanvas = make?.querySelector<HTMLCanvasElement>("[data-make-film]") ?? null;
-  // Prefer the real-time WebGL renderer (camera, parallax, steam, sparks); fall back to plain 2D.
-  const filmGL = filmCanvas ? FilmGL.create(filmCanvas) : null;
-  const filmCtx = filmCanvas && !filmGL ? filmCanvas.getContext("2d", { alpha: false }) : null;
-  if (filmGL) make?.classList.add("is-gl"); // the GL film draws its own steam; hide the DOM smoke layers
-  let filmBitmaps: ImageBitmap[] = [];
+  const filmBg = make?.querySelector<HTMLCanvasElement>("[data-make-film-bg]") ?? null;
+  const film = filmCanvas ? new VideoFilm(filmCanvas, filmBg, FILM_FRAMES, FILM_FPS, FILM_SECONDS) : null;
+  const filmOn = () => !!film && film.ready;
 
-  function filmWidth() {
-    if (filmGL) return 1080; // eight key stills only: sharp, and still under 1 MB in total
-    const need = Math.min(window.devicePixelRatio || 1, 2) * Math.max(window.innerWidth, 360);
-    return need >= 960 ? 1080 : 720;
+  // Wide screens: centred portrait frame over a blurred backdrop. Portrait phones: full-bleed.
+  function layoutFilm() {
+    if (!make) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    make.classList.toggle("is-letterbox", w / h > 0.62);
+    make.style.setProperty("--film-w", `${Math.round(Math.min(w, (h * 9) / 16))}px`);
   }
-
-  function canAvif(): Promise<boolean> {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(true);
-      img.onerror = () => resolve(false);
-      img.src = "./images/make/seq/f_00-720.avif";
-    });
-  }
-
-  // Canvas size is cached (no per-frame layout reads) and scaled down if the GPU cannot keep up.
-  let filmCssW = 0;
-  let filmCssH = 0;
-  let filmQuality = 1;
-  if (filmCanvas && typeof ResizeObserver !== "undefined") {
-    new ResizeObserver((entries) => {
-      const r = entries[0]?.contentRect;
-      if (r) {
-        filmCssW = r.width;
-        filmCssH = r.height;
-      }
-    }).observe(filmCanvas);
-  }
-  let lastLiveTs = 0;
-  let frameEma = 16.7;
-  let slowFrames = 0;
-  function adaptQuality() {
-    const now = performance.now();
-    if (lastLiveTs) {
-      const d = now - lastLiveTs;
-      if (d < 100) frameEma = frameEma * 0.9 + d * 0.1;
-    }
-    lastLiveTs = now;
-    if (frameEma > 26 && filmQuality > 0.55) {
-      if (++slowFrames >= 20) {
-        filmQuality = Math.max(0.55, filmQuality * 0.82);
-        slowFrames = 0;
-        frameEma = 16.7;
-      }
-    } else slowFrames = 0;
-  }
-
-  function sizeFilmCanvas() {
-    if (!filmCanvas) return { w: 0, h: 0, dpr: 1 };
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * filmQuality;
-    const cssW = filmCssW || filmCanvas.clientWidth || window.innerWidth;
-    const cssH = filmCssH || filmCanvas.clientHeight || window.innerHeight;
-    const w = Math.max(1, Math.round(cssW * dpr));
-    const h = Math.max(1, Math.round(cssH * dpr));
-    if (filmCanvas.width !== w || filmCanvas.height !== h) {
-      filmCanvas.width = w;
-      filmCanvas.height = h;
-    }
-    return { w, h, dpr };
-  }
-
-  function coverDraw(bmp: ImageBitmap, alpha: number, scale: number) {
-    if (!filmCtx || alpha <= 0) return;
-    const w = filmCanvas!.width;
-    const h = filmCanvas!.height;
-    const r = Math.max(w / bmp.width, h / bmp.height) * scale;
-    const dw = bmp.width * r;
-    const dh = bmp.height * r;
-    const x = (w - dw) * 0.5;
-    const y = (h - dh) * 0.48;
-    filmCtx.imageSmoothingEnabled = true;
-    // Only pay for high-quality filtering when a frame is really downscaled (1080 frames on small canvases).
-    filmCtx.imageSmoothingQuality = r < 0.75 ? "high" : "low";
-    filmCtx.globalAlpha = alpha;
-    filmCtx.drawImage(bmp, x, y, dw, dh);
-  }
+  layoutFilm();
+  window.addEventListener("resize", layoutFilm, { passive: true });
 
   function renderFilm(p: number, live = false) {
-    if (!filmCanvas || filmBitmaps.length === 0) return;
-    if (filmGL) {
-      sizeFilmCanvas();
-      if (live) adaptQuality();
-      filmGL.draw({ t: p * FILM_DURATION, live }, Math.min(window.devicePixelRatio || 1, 2) * filmQuality);
-      return;
-    }
-    if (!filmCtx) return;
-    sizeFilmCanvas();
-    const n = filmBitmaps.length;
-    const f = Math.min(n - 1, Math.max(0, timeToFrame(p * FILM_DURATION)));
-    const i = Math.min(n - 1, Math.floor(f));
-    const blend = f - i; // linear crossfade between neighbouring baked frames
-    // One unbroken push-in across the whole make; ease back slightly as the plate lands.
-    const scale = p >= 0.92 ? 1.07 - (p - 0.92) * (0.04 / 0.08) : 1.02 + 0.05 * p;
-    filmCtx.setTransform(1, 0, 0, 1, 0, 0);
-    filmCtx.globalAlpha = 1;
-    filmCtx.fillStyle = "#000";
-    filmCtx.fillRect(0, 0, filmCanvas.width, filmCanvas.height);
-    coverDraw(filmBitmaps[i], 1, scale);
-    if (i + 1 < n && blend > 0.002) coverDraw(filmBitmaps[i + 1], blend, scale);
-    filmCtx.globalAlpha = 1;
+    const t = Math.min(1, Math.max(0, p)) * FILM_DURATION;
+    if (live) film?.draw(t, true);
+    else film?.show(t);
   }
 
   function captionTimeline(tl: gsap.core.Timeline) {
@@ -383,7 +284,7 @@ function initMotion() {
     copies.forEach((copy, i) => {
       const start = CAPTION_STARTS[i] ?? 0;
       const next = i < n - 1 ? (CAPTION_STARTS[i + 1] ?? FILM_DURATION) : FILM_DURATION;
-      const fade = 0.28;
+      const fade = 0.24;
       if (i === 0) {
         tl.set(copy, { opacity: 1, y: 0 }, 0);
       } else {
@@ -394,12 +295,6 @@ function initMotion() {
         tl.to(copy, { opacity: 0, y: -8, duration: fade, ease: "power2.in" }, Math.max(0, next - fade));
       }
     });
-  }
-
-  function warmShot(i: number) {
-    if (i < 0 || i >= shots.length) return;
-    const img = shots[i].querySelector("img");
-    if (img && img.loading === "lazy") img.loading = "eager";
   }
 
   function markLiveShots(idx: number) {
@@ -422,114 +317,57 @@ function initMotion() {
       gsap.set(shots[0], { opacity: 1, y: 0, zIndex: 1 });
       if (copies[0]) gsap.set(copies[0], { opacity: 1, y: 0 });
     }
-    if (smoke) gsap.set(smoke, { opacity: smokeLevels[0] ?? 0.14, x: 0, y: 0 });
     markLiveShots(0);
-    filmGL?.reset();
-    if (filmBitmaps.length) renderFilm(0);
+    film?.reset();
   }
 
-  async function loadFilmBitmap(src: string): Promise<ImageBitmap | null> {
-    // fetch -> createImageBitmap decodes off the main thread (no jank while the page is live).
-    try {
-      const res = await fetch(src);
-      if (!res.ok) throw new Error(src);
-      const blob = await res.blob();
-      return await createImageBitmap(blob, { colorSpaceConversion: "none" });
-    } catch {
-      /* fall back to an <img> decode */
-    }
-    try {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = src;
-      await img.decode();
-      return await createImageBitmap(img);
-    } catch {
-      return null;
-    }
+  /** Only when the frame sequence cannot load: the key stills carry the story instead. */
+  let fallbackHydrated = false;
+  function hydrateFallback() {
+    if (fallbackHydrated || !make) return;
+    fallbackHydrated = true;
+    hydrateLazy(make, "data-fb-");
   }
-
-  // Draw every bitmap once off-screen so each texture is uploaded to the GPU now,
-  // not the first time it appears mid-play (that first draw is what caused hitches).
-  async function warmFilmBitmaps(bitmaps: ImageBitmap[]) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const c = document.createElement("canvas");
-    c.width = Math.max(1, Math.round(window.innerWidth * dpr));
-    c.height = Math.max(1, Math.round(window.innerHeight * dpr));
-    const ctx = c.getContext("2d", { alpha: false });
-    if (!ctx) return;
-    ctx.imageSmoothingQuality = "high";
-    const deadline = performance.now() + 4000;
-    for (let i = 0; i < bitmaps.length; i += 3) {
-      for (const b of bitmaps.slice(i, i + 3)) ctx.drawImage(b, 0, 0, c.width, c.height);
-      ctx.getImageData(0, 0, 1, 1); // force the GPU work to actually flush
-      if (performance.now() > deadline) break;
-      await new Promise<void>((r) => setTimeout(r, 0));
-    }
+  let figIdx = -1;
+  function showFigure(i: number) {
+    if (i === figIdx) return;
+    figIdx = i;
+    shots.forEach((shot, s) => gsap.set(shot, { opacity: s === i ? 1 : 0, y: 0, zIndex: s === i ? 2 : 0 }));
+  }
+  function beatAt(t: number) {
+    let b = 0;
+    for (let i = 0; i < CAPTION_STARTS.length; i++) if (t >= CAPTION_STARTS[i]) b = i;
+    return Math.min(b, Math.max(0, shots.length - 1));
   }
 
   async function decodeShots() {
-    const ext = (await canAvif()) ? "avif" : "webp";
-    if (filmGL) {
-      // WebGL film: only the eight key stills; the camera move is drawn live, not baked.
-      const keys = await Promise.all(
-        KEY_FRAMES.map((i) => loadFilmBitmap(`./images/make/seq/f_${String(i).padStart(2, "0")}-1080.${ext}`)),
-      );
-      if (keys.every((k): k is ImageBitmap => !!k)) {
-        filmBitmaps = keys;
-        await filmGL.setKeysAsync(keys); // uploaded to the GPU now (one texture per task), so nothing uploads during play
-        makeReady = true;
-        renderFilm(0);
-        return;
-      }
+    if (film) await film.load();
+    if (film && !film.failed) {
+      makeReady = true;
+      renderFilm(0);
+      return;
     }
-    const w = filmWidth();
-    const loaded = filmGL
-      ? []
-      : await Promise.all(
-          Array.from({ length: FILM_COUNT }, (_, i) =>
-            loadFilmBitmap(`./images/make/seq/f_${String(i).padStart(2, "0")}-${w}.${ext}`),
-          ),
-        );
-    filmBitmaps = loaded.filter((b): b is ImageBitmap => !!b);
-    if (!filmGL) await warmFilmBitmaps(filmBitmaps);
-    // Also warm the seven masters used for reduced-motion / fallback seeks.
-    const imgs = shots
-      .map((s) => s.querySelector("img"))
-      .filter((img): img is HTMLImageElement => !!img);
+    // Frame sequence unavailable: fall back to the seven key stills.
+    hydrateFallback();
+    const imgs = shots.map((s) => s.querySelector("img")).filter((img): img is HTMLImageElement => !!img);
     await Promise.all(
       imgs.map(async (img) => {
-        img.decoding = "async";
-        img.loading = "eager";
         if (!img.complete) {
           await new Promise<void>((resolve) => {
             img.addEventListener("load", () => resolve(), { once: true });
             img.addEventListener("error", () => resolve(), { once: true });
           });
         }
-        try {
-          if (typeof img.decode === "function") await img.decode();
-        } catch {
-          /* paint anyway */
-        }
+        try { if (typeof img.decode === "function") await img.decode(); } catch { /* paint anyway */ }
       }),
     );
-    makeReady = filmBitmaps.length >= Math.min(8, FILM_COUNT) || imgs.length > 0;
-    if (filmBitmaps.length) renderFilm(0);
+    makeReady = imgs.length > 0;
   }
 
   if (make) {
-    const embers = make.querySelector<HTMLElement>("[data-embers]");
-    if (embers) seedEmbers(embers);
-    if (filmGL) {
-      // GL film draws from its own key stills; masters/DOM smoke are never fetched.
-    } else {
-      hydrateLazy(make);
-      shots.forEach((_, i) => warmShot(i));
-    }
     resetVisuals(true);
-    // Start fetching the film after the page is loaded and idle (or on first touch), so the
-    // logo (LCP) and main thread are never contending with ~1 MB of stills + GPU uploads.
+    // Fetch the film once the page is loaded and idle (or on the first touch), so the logo (LCP)
+    // and the main thread never contend with it. Frames stay compressed; only a small window is decoded.
     let preloadStarted = false;
     ensurePreload = () => {
       if (!preloadStarted) {
@@ -541,7 +379,7 @@ function initMotion() {
     const kick = () => {
       void ensurePreload().then(() => hydrateLazy(document));
     };
-    const arm = () => setTimeout(kick, 6000);
+    const arm = () => setTimeout(kick, 2500);
     if (document.readyState === "complete") arm();
     else window.addEventListener("load", arm, { once: true });
     ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) =>
@@ -556,21 +394,16 @@ function initMotion() {
         const t = tl.time();
         const p = playDuration ? Math.min(1, t / playDuration) : 1;
         makeProgress = p;
-        make?.classList.add("is-filming");
-        renderFilm(p, true);
+        if (filmOn()) {
+          make?.classList.add("is-filming");
+          renderFilm(p, true);
+        } else {
+          showFigure(beatAt(t));
+        }
       },
     });
     tl.to({}, { duration: playDuration, ease: "none" }, 0);
     captionTimeline(tl);
-    if (smoke) {
-      tl.fromTo(
-        smoke,
-        { opacity: 0.14, x: 0, y: 0 },
-        { opacity: 0.34, x: 8, y: -22, duration: playDuration * 0.42, ease: "sine.inOut" },
-        0,
-      );
-      tl.to(smoke, { opacity: 0.08, x: 14, y: -40, duration: playDuration * 0.58, ease: "sine.inOut" }, playDuration * 0.42);
-    }
     return tl;
   }
 
@@ -579,28 +412,27 @@ function initMotion() {
     makeTl?.kill();
     makeTl = null;
     makePlaying = false;
-    // Seek to a settled moment inside the beat (past its transition), never mid-dissolve.
-    const p = i >= (shots.length - 1) ? 1 : Math.min(1, ((CAPTION_STARTS[i] ?? 0) + TRANSITION / 2 + 0.02) / FILM_DURATION);
+    // Seek to a settled moment inside the beat (past the baked dissolve), never mid-dissolve.
+    const p = i >= (shots.length - 1) ? 1 : Math.min(1, ((CAPTION_STARTS[i] ?? 0) + 0.3) / FILM_DURATION);
     makeProgress = p;
-    if (filmBitmaps.length) {
+    if (filmOn()) {
       make?.classList.add("is-filming");
       renderFilm(p);
     } else {
       make?.classList.remove("is-filming");
-      shots.forEach((shot, s) => {
-        gsap.set(shot, { opacity: s === i ? 1 : 0, y: 0, zIndex: s === i ? 2 : 0 });
-      });
+      hydrateFallback();
+      figIdx = -1;
+      showFigure(i);
     }
     copies.forEach((copy, s) => {
       gsap.set(copy, { opacity: s === i ? 1 : 0, y: 0 });
     });
     kbs.forEach((kb) => gsap.set(kb, { scale: 1, x: 0, y: 0 }));
-    if (smoke) gsap.set(smoke, { opacity: smokeLevels[i] ?? 0.1, x: 0, y: 0 });
     markLiveShots(i);
     if (i === shots.length - 1) {
       makeDone = true;
       makeProgress = 1;
-      if (filmBitmaps.length) renderFilm(1);
+      if (filmOn()) renderFilm(1);
     }
   }
 
@@ -691,19 +523,6 @@ function initMotion() {
     holdPlate();
   }
 
-  // While resting on the plate keep the steam and shimmer alive (WebGL only).
-  let ambientRaf = 0;
-  let debugFilmP: number | null = null; // set by the __filmAt debug hook only
-  function ambientLoop() {
-    ambientRaf = 0;
-    if (!filmGL || !plateHeld || mode !== "make") return;
-    if (!document.hidden) renderFilm(debugFilmP ?? 1, true);
-    ambientRaf = requestAnimationFrame(ambientLoop);
-  }
-  function startAmbient() {
-    if (filmGL && !ambientRaf) ambientRaf = requestAnimationFrame(ambientLoop);
-  }
-
   function holdPlate() {
     if (mode === "lineup") return;
     if (performance.now() < gateCoolUntil) return;
@@ -721,7 +540,6 @@ function initMotion() {
     setLocked(true);
     snapPlate();
     setPlateHold(true);
-    startAmbient();
     if (!already) {
       plateArmed = false;
       window.setTimeout(() => {
@@ -765,7 +583,6 @@ function initMotion() {
     if (makePlaying || mode === "lineup" || mode === "rest" || plateReleased) return;
     if (makeDone || plateHeld) return;
     makePlaying = true;
-    lastLiveTs = 0;
     makeDone = false;
     plateReleased = false;
     plateHeld = false;
@@ -790,8 +607,11 @@ function initMotion() {
     }
     if (!makeReady) await ensurePreload();
     if (!makePlaying || mode !== "make") return;
+    if (film && !film.failed) await film.prime(0); // the opening window is decoded before the first frame plays
+    if (!makePlaying || mode !== "make") return;
     resetVisuals(true);
-    make?.classList.add("is-playing", "is-filming");
+    make?.classList.add("is-playing");
+    if (filmOn()) make?.classList.add("is-filming");
     renderFilm(0);
     renderFilm(0); // second pass after the canvas is laid out, so it never shows a blank frame
     makeTl = buildMakeTimeline();
@@ -1285,6 +1105,7 @@ function initMotion() {
     __makeDuration?: number;
     __filmAt?: (t: number) => void;
     __makeFrames?: () => number;
+    __filmStats?: () => { stalls: number; quality: number; ready: boolean };
   };
   win.__lenis = lenis;
   win.__makeST = { get progress() { return makeProgress; } };
@@ -1328,10 +1149,10 @@ function initMotion() {
   win.__makeDuration = playDuration;
   win.__filmAt = (t: number) => {
     make?.classList.add("is-filming");
-    debugFilmP = Math.max(0, Math.min(1, t / FILM_DURATION));
-    renderFilm(debugFilmP, true);
+    film?.show(t);
   };
-  win.__makeFrames = () => filmBitmaps.length || FILM_COUNT;
+  win.__makeFrames = () => FILM_FRAMES;
+  win.__filmStats = () => ({ stalls: film?.stalls ?? -1, quality: film?.quality ?? 0, ready: filmOn() });
   win.__enterLineup = (i = 0, immediate = false) => enterLineup(i, immediate);
   win.__goRest = () => goRest();
   win.__goVisit = () => {

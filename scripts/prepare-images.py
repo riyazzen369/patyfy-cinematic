@@ -403,8 +403,8 @@ def prune_old_make():
 
 def main():
     extra_assets()
-    process_full()
-    process_bridges()
+    # The opening film now comes from the AI video (scripts/build-video-film.py); the old
+    # make masters / bridges (process_full, process_bridges) are no longer used by the site.
     process_products()
     prune_old_make()
     print("\nDONE")

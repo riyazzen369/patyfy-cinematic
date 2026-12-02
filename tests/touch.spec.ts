@@ -43,10 +43,10 @@ test("a single android swipe autoplays the make and stops on the plated burger",
     const w = window as unknown as { __makeDuration?: number; __makeFrames?: () => number };
     return { duration: w.__makeDuration ?? 0, frames: w.__makeFrames?.() ?? 0 };
   });
-  expect(meta.frames).toBeGreaterThanOrEqual(8); // WebGL film = 8 key stills; 2D fallback = 37 baked frames
-  expect(meta.frames).toBeLessThanOrEqual(40);
-  expect(meta.duration).toBeGreaterThanOrEqual(6);
-  expect(meta.duration).toBeLessThanOrEqual(9);
+  expect(meta.frames).toBeGreaterThanOrEqual(120); // the AI-video film: ~145 baked frames at 24 fps
+  expect(meta.frames).toBeLessThanOrEqual(180);
+  expect(meta.duration).toBeGreaterThanOrEqual(5);
+  expect(meta.duration).toBeLessThanOrEqual(7);
   await page.waitForFunction(() => {
     const w = window as unknown as { __plateHeld?: () => boolean; __makeDone?: () => boolean };
     return w.__plateHeld?.() === true || w.__makeDone?.() === true;

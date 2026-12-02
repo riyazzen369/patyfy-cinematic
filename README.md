@@ -2,7 +2,7 @@
 
 Cinematic, mobile-first site for [Patyfy](https://www.instagram.com/patyfy_/), a smash-burger kitchen in Thillai Nagar, Trichy. After the logo intro, a single touch, swipe, wheel or key plays the making sequence by itself — a short cinematic stills movie, not a scroll-scrubbed or playable video.
 
-The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays a real-time WebGL film (8 key stills with live camera moves, zoom-through transitions, steam and sparks) — seven photoreal beats with in-between push-ins and optical-flow blends, continuous camera, steam, and no stops between shots.
+The intro is the official logo with a “Slide down to cook” cue. One gesture then autoplays the opening film: the owner's AI video (gloved hand, beef ball, smash press, cheese, stack, plated double smash burger), baked to 145 frames at 24 fps and played on a canvas — full-bleed on phones, a centred portrait frame over a blurred backdrop on wide screens.
 
 Live: https://riyazzen369.github.io/patyfy-cinematic/
 
@@ -12,11 +12,13 @@ The circular badge is cropped from the official logo master (white script **paty
 
 ## Making sequence
 
-After the logo, one gesture autoplays a 37-frame cinematic make (the seven master beats plus mild centred push-ins and optical-flow/dissolve bridges) on a canvas flipbook. Frames are preloaded and decoded first, then drawn at display refresh with overlapping blends and one unbroken push-in, so the motion reads as continuous film rather than a slideshow. The sequence lasts about 6 seconds, has no scrub bar or player UI, and locks scroll until it rests on the plated, centred Double Smash. The next swipe opens the product lineup. Scrolling back to the top resets the movie so it can play again. Sequence frames are AVIF and WebP at 720 and 1080 wide. `prefers-reduced-motion` unpins the scenes and stacks the seven master beats statically.
+After the logo, one gesture autoplays the roughly 6-second film (145 frames, 24 fps, speed-ups on the slow parts, baked dissolves over the video's hard cuts). Frames are fetched compressed (AVIF, WebP fallback; a 720×1280 set, or a lighter 540×960 set for small / constrained devices) and only a rolling window is decoded, so memory stays flat. The first frame is already on screen, scroll locks while it plays, there is no scrub bar or player UI, and it rests on the plated, centred Double Smash. The next swipe opens the product lineup. Scrolling back to the top resets the film. `prefers-reduced-motion` stacks seven key stills statically. The video's audio is not used.
+
+Rebuild the frames with `scripts/build-video-film.py` (see HANDOVER.md).
 
 The lineup is snap-paged, not scroll-scrubbed: six items (Double Smash, Chicken Loaded Cheese Fries, Nashville Chicken, Churros, Milo, Iced Milo). Each swipe advances exactly one product, which drops in alternately from the right or left with a ~1.9 s damped spring. Swipe back works. A counter and dots sit at the bottom. There is no Halal item.
 
-The making stills were generated (Gemini), then watermarks were removed with an OpenCV Telea/Navier–Stokes inpaint. They are **not photographs of Patyfy’s kitchen**. Clean masters live in `/workspace/patyfy/ref/burger/`.
+The opening film is AI-generated video (supplied by the owner), with a static artefact removed from each frame. It is **not footage of Patyfy’s kitchen**.
 
 ## Photography gap
 
