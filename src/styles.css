@@ -350,11 +350,6 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   display: block;
   pointer-events: none;
 }
-@keyframes ember-rise {
-  0% { transform: translate3d(0, 12px, 0) scale(0.6); opacity: 0; }
-  12% { opacity: 0.75; }
-  100% { transform: translate3d(var(--drift, 12px), -78vh, 0) scale(0.2); opacity: 0; }
-}
 .hero__embers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .hero__ember {
   position: absolute;
@@ -596,55 +591,10 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   background: #000;
 }
 .make.is-filming .make__film { display: block; }
+/* The WebGL film draws its own steam, sparks and grain; drop the DOM smoke layers (less compositing). */
+.make.is-gl .make__smoke,
+.make.is-gl .make__embers { display: none; }
 .make.is-filming .make__shot { opacity: 0 !important; visibility: hidden; }
-
-/* Opening film: owner's AI video as a baked frame sequence (src/videofilm.ts).
-   Portrait screens are full-bleed; wide screens get a centred portrait frame over a blurred backdrop. */
-.make__film-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: none;
-  z-index: 0;
-  opacity: 0.62;
-  pointer-events: none;
-}
-.make.is-letterbox.is-filming .make__film-bg { display: block; }
-.make.is-letterbox .make__film,
-.make.is-letterbox .make__shot {
-  inset: 0 auto 0 calc(50% - var(--film-w, 56.25vh) / 2);
-  width: var(--film-w, 56.25vh);
-}
-.make.is-letterbox .make__film {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
-}
-.make.is-letterbox .make__scrim {
-  inset: 0 auto 0 calc(50% - var(--film-w, 56.25vh) / 2);
-  width: var(--film-w, 56.25vh);
-}
-.make.is-letterbox .make__chip { left: calc(50% - var(--film-w, 56.25vh) / 2 + 1.4rem); }
-.make.is-letterbox .make__copy {
-  left: calc(50% - var(--film-w, 56.25vh) / 2 + 1.4rem);
-  right: calc(50% - var(--film-w, 56.25vh) / 2 + 1.4rem);
-}
-/* Short lines while the film runs; the closing "Taste that lingers" line fades in on the plate. */
-.make__copy .lede { transition: opacity 0.5s ease 0.1s; }
-.make.is-playing .make__copy .lede { opacity: 0; }
-/* Landscape: the copy moves out of the frame into the left gutter. */
-@media (min-aspect-ratio: 13/10) {
-  .make.is-letterbox .make__scrim { display: none; }
-  .make.is-letterbox .make__chip { left: 1.4rem; }
-  .make.is-letterbox .make__copy {
-    left: clamp(1.4rem, 5vw, 4.5rem);
-    right: calc(50% + var(--film-w, 56.25vh) / 2 + 1.6rem);
-    bottom: clamp(1.4rem, 9vh, 4rem);
-  }
-  .make.is-letterbox .make__copy h2 { font-size: clamp(1.9rem, 6.2vh, 4.2rem); }
-  .make.is-letterbox .make__copy .lede { font-size: clamp(0.88rem, 2vh, 1.2rem); max-width: 30ch; }
-}
-
 .make__shot {
   position: absolute;
   inset: 0;
@@ -681,6 +631,43 @@ html.is-reduced .hero__dot.is-on { animation: none; }
     rgba(10, 10, 11, 0.22) 100%
   );
   pointer-events: none;
+}
+.make__smoke {
+  position: absolute;
+  inset: -18% -10%;
+  pointer-events: none;
+  opacity: 0.28;
+}
+.make__smoke-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.make__smoke-img--a { transform: translate3d(0, 0, 0) scale(1.1); }
+.make__smoke-img--b { transform: translate3d(0, 4%, 0) scale(1.15); opacity: 0.7; }
+.make__embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.make__ember {
+  position: absolute;
+  bottom: 8%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #e8c48a;
+  opacity: 0;
+  animation: ember-rise 4.8s linear infinite;
+}
+@keyframes ember-rise {
+  0% { transform: translate3d(0, 12px, 0) scale(0.6); opacity: 0; }
+  12% { opacity: 0.75; }
+  100% { transform: translate3d(var(--drift, 12px), -78vh, 0) scale(0.2); opacity: 0; }
 }
 .make__chip {
   position: absolute;
@@ -807,6 +794,7 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   opacity: 0.08;
   pointer-events: none;
 }
+.make__smoke, .make__embers { z-index: 15; }
 .make__scrim { z-index: 16; }
 .make__hud { z-index: 20; }
 .make__chip, .make__count, .make__tick, .make__frame { z-index: 21; }
@@ -1075,6 +1063,15 @@ html.is-locked .showcase:not(.is-active) {
 .drop--poster { justify-content: center; }
 .drop--poster .drop__shadow { bottom: 8%; }
 
+.make__sweep {
+  position: absolute;
+  inset: -10% -40%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 214, 160, 0.16) 48%, transparent 62%);
+  transform: translate3d(-30%, 0, 0);
+}
 
 /* Tablet */
 @media (min-width: 768px) {
@@ -1168,6 +1165,20 @@ html.is-locked .showcase:not(.is-active) {
   .story, .visit { padding-block: 3rem; }
 }
 
+.make.is-filming .make__smoke-img--a {
+  animation: film-smoke-a 5.5s linear both;
+}
+.make.is-filming .make__smoke-img--b {
+  animation: film-smoke-b 5.5s linear both;
+}
+@keyframes film-smoke-a {
+  from { transform: translate3d(0, 4%, 0) scale(1.1); }
+  to { transform: translate3d(3%, -6%, 0) scale(1.16); }
+}
+@keyframes film-smoke-b {
+  from { transform: translate3d(0, 6%, 0) scale(1.15); }
+  to { transform: translate3d(-3%, -8%, 0) scale(1.2); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1194,7 +1205,7 @@ html.is-locked .showcase:not(.is-active) {
   .make__img { animation: none !important; transform: none !important; }
   .make__fx, .make__grain, .make__leak, .make__tick,
   .make__count, .make__hint, .make__smoke-veil { display: none; }
-  .hero__mood, .hero__fx, .hero__embers { display: none; }
+  .hero__mood, .hero__fx, .hero__embers, .make__sweep { display: none; }
   .hero__dot, .hero__chevron { animation: none; }
   .make__copy {
     position: relative;

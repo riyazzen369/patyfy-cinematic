@@ -1,7 +1,7 @@
 # Patyfy cinematic — Claude handover
 
-Last updated: 2026-12-03, ~00:50 IST (Asia/Calcutta)  
-Head at handover: the “AI-video opening film” commit on `main` (see `git log`; it is the commit after `3b7f1bf`)  
+Last updated: 2026-12-01, 12:55 IST (Asia/Calcutta)  
+Head at handover: `a84abe5af80459deda1f32bbbaf802e0f7a4dc9d` (33-frame canvas film)  
 Client: Riyaz, for **Patyfy**.
 
 This file is the brief for continuing the work in Claude Code (a copy lives at `CLAUDE.md`). Read it before changing the site.
@@ -31,8 +31,7 @@ The goal is a **mobile-first, 9:16, photoreal, cinematic marketing site** — no
 7. **No Argentine Paty branding.** This is the Trichy kitchen, not the Argentine chain.
 8. **Do not push `.github/workflows/pages.yml`.** The GitHub token lacks `workflow` scope. A local copy may exist under `/workspace/patyfy-cinematic/docs/` (gitignored). Deploy by force-pushing `dist` to `gh-pages` instead (see Deploy).
 9. **rembg:** only use the already-present `isnet-general-use` model. Do not download `bria-rmbg` or other new weights.
-10. **The raw-ball beat is permanent.** The gloved hand holding / dropping the raw beef ball must always open the making film, right before the press (Hold, Drop and Smash beats). In the current AI-video film that is clip 1 (`hold-drop`, source frames 1–60). If the film is rebuilt or re-timed, keep this beat first. The old generated still (`02c-ball.jpg`) is retired.
-11. **The video's static artefact must stay removed.** `burger-ai.mp4` has a pale vertical bar baked into the bottom-right (x≈887–912, y≥1700 of 1080×1920) in every frame. `scripts/build-video-film.py` paints it out per frame; never ship frames made without that step. No audio from the video is used (the site has no sound).
+10. **The raw-ball still is permanent.** The gloved-hand-over-raw-ball image (`scripts/sources/02c-ball.jpg`, film frames f_08–f_13) must always stay in the making film, right before the press (Smash beat). Its corner generator watermark must stay removed; never ship the original watermarked file. If the film is rebuilt or re-timed, keep this beat in the same place.
 
 ---
 
@@ -44,7 +43,7 @@ The goal is a **mobile-first, 9:16, photoreal, cinematic marketing site** — no
 | App | Vite **8.4** vanilla TypeScript (**TS ~7**), `base: "./"` |
 | Motion | GSAP **3.15** + ScrollTrigger, Lenis **1.3** |
 | Tests | Playwright **1.65.1** |
-| Images | AVIF (`avifenc` 4:2:0) + WebP (`cwebp`); lineup stills srcset 720 / 1080 (and 1440 on some); film frames AVIF q55/q48 + WebP q76/q70 at 720×1280 and 540×960 |
+| Images | AVIF (`avifenc` q68, 4:2:0) + WebP (`cwebp` q80), srcset 720 / 1080 (and 1440 on some older stills) |
 
 ### Commands
 
@@ -72,11 +71,11 @@ Config: `playwright.config.ts`. It previews the production build at `http://127.
 | `phone-360` | 360×780 | `site.spec.ts` + `fluidity.spec.ts` |
 | `phone-landscape` | 844×390 | Same |
 
-The important interaction tests: `tests/touch.spec.ts` (one Android swipe starts the make, it finishes on the plate in under 10 s, then a swipe enters the lineup; lineup swipe-forward / swipe-back) and `tests/film.spec.ts` (all projects: samples the film canvas on every animation frame while it plays and asserts ~6 s runtime, the picture changing at least every 150 ms, no black frames, zero decode stalls, and the plate caption + lede up at the end; `FILM_CPU=4 npx playwright test tests/film.spec.ts` repeats it with 4× CPU throttling). Key9–key11 screenshot tests are project-gated (android-390 only). The user currently prefers **no new screenshots**.
+The important interaction test is in `tests/touch.spec.ts`: one Android swipe starts the make, it finishes on the plate in under 7 s, then a swipe enters the lineup. Lineup swipe-forward / swipe-back is also covered. Key9–key11 screenshot tests are project-gated (android-390 only) and can stay skipped for other projects. The user currently prefers **no new screenshots**.
 
 Useful `window` hooks (set in `src/main.ts`, for tests and debugging):
 
-- `__makeReady()`, `__playMake()`, `__makePlaying()`, `__makeDone()`, `__makeDuration` (6.04), `__makeFrames()` (145 baked frames), `__filmAt(t)` (debug: draw film second `t`), `__filmStats()` (`{ stalls, quality, ready }`)
+- `__makeReady()`, `__playMake()`, `__makePlaying()`, `__makeDone()`, `__makeDuration` (6.0), `__makeFrames()` (8 key stills on WebGL, 37 baked frames on the 2D fallback), `__filmAt(t)` (debug: draw film second `t`; call `__holdPlate()` first)
 - `__holdPlate()`, `__plateHeld()`, `__seekMakeShot(index)`, `__chapter()`
 - `__enterLineup(i?, immediate?)`, `__lineup` `{ go, index, count, busy }`
 - `__goVisit()`, `__goRest()`, `__lenis`
@@ -85,32 +84,28 @@ Useful `window` hooks (set in `src/main.ts`, for tests and debugging):
 
 ```
 patyfy-cinematic/
-  index.html                  # markup: hero, make (film canvases + 7 fallback figures + captions), lineup, story, visit
-  src/main.ts                 # motion: Lenis, make timeline/captions, plate hold, lineup bounce (do not touch the bounce)
-  src/videofilm.ts            # opening-film player (2D canvas, rolling ImageBitmap decode window)
-  src/filmdata.ts             # GENERATED by scripts/build-video-film.py: frame count, fps, caption times
-  src/styles.css              # 9:16 typography, film (portrait / letterbox), lineup, visit, reduced-motion
-  scripts/build-video-film.py # bakes the AI video into the frame sequence + key stills (+ filmdata.ts)
-  scripts/prepare-images.py   # lineup cutouts encode (the old make-master steps are disabled)
-  tests/*.spec.ts             # film.spec.ts = playback smoothness on every project
-  public/images/logo*.webp    # official cropped badge — do not redraw
-  public/images/make/v/540/   # f_000…f_144 AVIF + WebP, 540×960 (small / constrained devices)
-  public/images/make/v/720/   # f_000…f_144 AVIF + WebP, 720×1280
-  public/images/make/v/k0…k6  # key stills (720 / 1080, AVIF + WebP): poster + reduced-motion / no-film fallback
-  public/images/make/v/manifest.json
-  public/images/products/     # 6 lineup cutouts
-  public/images/overlays/     # smoke, steam, grain, leak (hero mood)
-  public/fonts/               # Oswald + Outfit (self-hosted)
-  docs/                       # gitignored local Pages workflow copy — do not push
+  index.html                 # markup: hero, make (7 figures + film canvas), lineup, story, visit
+  src/main.ts                # ALL motion: Lenis, film canvas player, plate hold, lineup bounce
+  src/styles.css             # 9:16 typography, film/lineup/visit, reduced-motion
+  scripts/build-film-seq.py  # builds the 33-frame make sequence (push-ins + optical flow)
+  scripts/prepare-images.py  # stills / lineup encode: denoise, optional Real-ESRGAN, AVIF+WebP
+  tests/*.spec.ts
+  public/images/logo*.webp   # official cropped badge — do not redraw
+  public/images/make/        # 7 masters (+ unused 01b–07b bridges) at 720/1080/1440
+  public/images/make/seq/    # 37 film frames, f_00…f_36 at 720 and 1080, AVIF+WebP + manifest.json
+  public/images/products/    # 6 lineup cutouts
+  public/images/overlays/    # smoke, steam, grain, leak, ember sequences
+  public/fonts/              # Oswald + Outfit (self-hosted)
+  docs/                      # gitignored local Pages workflow copy — do not push
 ```
 
-**There is no separate lineup module file.** The lineup lives in `src/main.ts`; the opening film is `src/videofilm.ts` plus the make code in `src/main.ts`:
+**There is no separate film module or lineup module file.** Both live in `src/main.ts`:
 
-- Film: `VideoFilm` (`load()`, `prime()`, `draw()`, `show()`, `reset()`), `renderFilm()`, `decodeShots()`, `buildMakeTimeline()`, `captionTimeline()`, `startMake()`, `holdPlate()`, `layoutFilm()`. Canvases: `[data-make-film]` (foreground) and `[data-make-film-bg]` (blurred backdrop, wide screens only).
+- Film canvas: `FILM_COUNT` / `FILM_DURATION` / `FILM_BEATS`, `decodeShots()`, `renderFilm()`, `buildMakeTimeline()`, `startMake()`, `holdPlate()`. Canvas: `[data-make-film]`.
 - Lineup: `bounceIn()`, `exitOut()`, `goProduct()`, `enterLineup()`, `intent()`. Markup: `[data-showcase]`, `[data-drop]`.
-- Lenis is created at the top of `initMotion()` (touch lerp 0.1, `syncTouch`, `touchMultiplier` 1.4). GSAP ticker drives `lenis.raf`. The make is **not scroll-scrubbed**.
+- Lenis is created at the top of `initMotion()` (touch lerp 0.1, `syncTouch`, `touchMultiplier` 1.4). GSAP ticker drives `lenis.raf`. The make is **no longer scroll-scrubbed**.
 
-`prefers-reduced-motion` skips `initMotion()`, adds `html.is-reduced`, and stacks the seven key stills statically (`data-fb-src` images are hydrated for that path).
+`prefers-reduced-motion` skips `initMotion()`, adds `html.is-reduced`, and stacks the seven master beats statically (logo, hold, plate and visit still show).
 
 ### Asset pipeline (outside the git repo, on this box)
 
@@ -118,8 +113,7 @@ Masters and tooling live next to the repo, not in it:
 
 | Path | What |
 | --- | --- |
-| `/workspace/for-miles/burger-ai-2026-12-03/burger-ai.mp4` | **Source of the opening film**: the owner's AI video, 1080×1920, 30 fps, 298 frames, 10 s (has audio, unused); `sheet.jpg` contact sheet next to it |
-| `/workspace/patyfy/ref/burger/` | Old 1536×2752 making masters (`01-hold.png` … `07-plate.png`); **no longer used by the site** |
+| `/workspace/patyfy/ref/burger/` | Clean 1536×2752 making masters: `01-hold.png` … `07-plate.png` |
 | `/workspace/patyfy/ref/logo/` | Official logo masters |
 | `/workspace/patyfy/ref/menu/` | Official menu stills, compares, v2 |
 | `/workspace/for-miles/burger-2026-12-01/` | Source 01–07 PNGs + `burger-video.mp4` |
@@ -129,7 +123,7 @@ Masters and tooling live next to the repo, not in it:
 - **Watermark removal:** OpenCV Telea / Navier–Stokes inpaint on Gemini watermarks. Official Patyfy marks were not retouched.
 - **Background cutouts:** rembg with the existing `isnet-general-use` model only.
 - **Upscaling:** Real-ESRGAN only when a crop is under 1440 px wide (used earlier for smash and fries). Do not over-zoom upscaled low-res regions.
-- **Encode:** lineup stills via `scripts/prepare-images.py` (AVIF q68 4:2:0, WebP q80). Film frames via `scripts/build-video-film.py` (see below). Needs ffmpeg, `avifenc`, `cwebp`, Pillow and numpy (box: `/workspace/venv_mp/bin/python`).
+- **Encode:** `scripts/prepare-images.py` and `scripts/build-film-seq.py`. AVIF q68 4:2:0, WebP q80. Film frames: 720×1290 and 1080×1936.
 
 ---
 
@@ -141,25 +135,22 @@ Full-viewport hero (`100dvh`). Official logo, kicker “Thillai Nagar · Trichy�
 
 ### 2. One touch plays the making film
 
-Any single downward **touch, swipe, wheel or key** (or a short tap on the hero) starts the make. It does **not** autoplay on load. The film is the owner's AI video (`burger-ai.mp4`), baked to **145 frames at 24 fps = 6.04 s** (`FILM_FRAMES`, `FILM_FPS`, `FILM_SECONDS` in the generated `src/filmdata.ts`). Scroll is **locked** while it plays (`lenis.stop()`, `is-locked`, `is-playing`, `is-filming`). There is **no progress bar** and no video-player UI.
+Any single downward **touch, swipe, wheel or key** (or a short tap on the hero) starts the make. It does **not** autoplay on load. All 33 frames are preloaded and `decode()`d / turned into `ImageBitmap`s before play can start (`__makeReady()`). Mid-range phones (CSS width × dpr < 960) load **720** AVIF (WebP fallback); sharper screens load **1080**.
 
-**Build (`scripts/build-video-film.py [video.mp4]`):**
+Scroll is **locked** while it plays (`lenis.stop()`, `is-locked`, `is-filming`). There is **no progress bar** and no video-player UI.
 
-- Extracts all 298 source frames and paints out the static bottom-right artefact (row-wise interpolation from the clean neighbouring columns, x 881–917, y ≥ 1694).
-- The video is six clips joined by hard cuts (source frames 1–60 ball in hand / drop, 61–106 press down and smash, 107–149 smashed patty, 150–190 cheese, 191–239 double patty + sauce + pickles + bun pressed, 240–298 plated burger). Clips are re-timed onto the 24 fps timeline with speed-ups on the slow parts (`CLIPS`: 1.35×, 1.15×, 1.30×, 1.30×, 1.15×, 1.80×; clips 3–4 trimmed to 107–138 and 150–186). Fractional source positions are frame-blended, and each hard cut gets a baked smoothstep dissolve (`OVERLAP` = 3 / 6 / 6 / 6 / 6 frames).
-- Writes `public/images/make/v/{720,540}/f_000…f_144.{avif,webp}`, key stills `k0…k6-{720,1080}`, `manifest.json` and `src/filmdata.ts` (caption start times come from `CAPTION_SRC`).
-- Sizes: 720 set 3.1 MB AVIF (4.8 MB WebP); 540 set 1.9 MB AVIF (3.2 MB WebP). Only one set is downloaded.
+**37 baked frames (fallback); the WebGL film runs 6.0 seconds.** Frames f_08–f_13 are the gloved-hand-over-raw-ball still (generated, watermark inpainted) inserted just before the press by `scripts/insert-ball-beat.py`; do not re-run that script on the current sequence.
 
-**Player (`src/videofilm.ts`):**
+- Built by `scripts/build-film-seq.py` from the seven 1536 masters.
+- Beats: Hold, Drop, Smash, Sear, Melt, Stack, Plate.
+- Intra-shot: three mild centred push-ins per beat (LANCZOS, focal point 50% / 48%). Plate zooms stay small (1.00–1.05) so the burger stays fully legible.
+- Inter-shot: two DIS optical-flow blends, falling back to a soft dissolve if the warp smears. Stored as `public/images/make/seq/f_00` … `f_32`.
+- Beat starts in the sequence: `FILM_BEATS = [0, 5, 14, 19, 24, 29, 34]` (last stills are 34–36, the plated burger).
+- Playback is a **real-time WebGL film** (`[data-make-film]`, `src/filmgl.ts`) built from **8 key stills** (`KEY_FRAMES` = f_00, f_05, f_09 raw ball, f_14, f_19, f_24, f_29, f_34 at 1080). Each still gets a slow continuous push-in/pan drawn live in the shader (no stepped crossfades between baked zoom levels). Between stills there is a 0.42 s **zoom-through transition**: the old shot pushes in with radial motion blur while the new one settles in through a smoke-shaped dissolve. Timing lives in `KEY_STARTS` / `TRANSITION` / `FILM_SECONDS` (6.0 s); captions follow `CAPTION_STARTS`. All textures are uploaded to the GPU before play (nothing uploads mid-film), the canvas size is cached (no per-frame layout reads), and render resolution drops automatically if frames run slow. The 37 baked frames are loaded only by the plain-2D fallback (no WebGL).
+- **Live effects:** handheld drift, depth-style parallax (centre-weighted, no depth model), impact shake + flash at the press, heat shimmer, bloom, flicker, grain, and live steam / embers / sparks (GPU point sprites). Moments are timed in `MOMENTS` (ball lands 1.66 s, press 2.47 s, sear 3.3 s, stack 4.8 s). Steam thins out at the plate so the burger stays fully legible. Zero downloads: code only. DOM smoke/ember layers are hidden when GL is active (`.make.is-gl`).
+- `prefers-reduced-motion`: no film; the seven masters stack statically.
 
-- Preload: starts 2.5 s after `load` (or on the first touch / wheel / key), fetches all frames as compressed blobs (6 in parallel; AVIF if frame 0 decodes, otherwise WebP), then decodes the opening 15 frames. Play only starts once that is done (`__makeReady()`); until then the first frame is already on screen (eager, low-priority poster `k0` in the first `<figure>`, and the canvas is painted with frame 0 as soon as it decodes). A touch before the preload finishes locks scroll, shows frame 0, and starts as soon as the frames arrive.
-- Memory: only a rolling window (2 behind, 14 ahead) is held as `ImageBitmap`s and older ones are `close()`d, so memory stays flat. A frame that is not decoded in time is held (counted in `__filmStats().stalls`); measured stalls are 0, also at 4× CPU throttle.
-- Smoothness: every display refresh draws frame *i* plus frame *i+1* at alpha = fractional position, so 24 fps source looks smooth at 60/120 Hz. One gentle push-in (scale 1.00 → 1.04, cosine ease) runs across the film; it starts at exactly 1.0 so frame 0 matches the poster. Canvas resolution drops automatically if frames run slow (`quality`).
-- Set choice (`pickDir`): the 720 set normally; the 540 set for small displays (portrait width × dpr ≤ 640), Data Saver / 2g–3g, or `deviceMemory` ≤ 2. (A 1440×900 desktop at dpr 1 therefore gets 540 — the portrait frame is only ~506 px wide.)
-- Layout (`layoutFilm`, class `is-letterbox` when viewport w/h > 0.62): **phones are full-bleed cover**. Wider screens show a **centred portrait frame** (`--film-w` = height × 9/16, edges feathered with a CSS mask) over a **blurred, extended backdrop** (tiny 24×42 copy of the current frame, smoothly upscaled, 62 % opacity). Captions sit in the frame bottom on tablets, and in the left gutter when the viewport is ≥ 13:10 (landscape phones, desktop).
-- Captions: `CAPTION_STARTS` = 0, 0.79, 1.38, 2.46, 3.04, 3.88, 5.08 s (Hold, Drop, Smash, Sear, Melt, Stack, Plate). While the film runs only the eyebrow + title show; the lede fades in on the plate (`.make.is-playing .make__copy .lede`).
-- Fallback: if the frame sequence cannot load, the seven key stills (`<figure data-shot>`, `data-fb-src`) are hydrated and switch with the captions. `prefers-reduced-motion`: no film, the key stills stack statically.
-- The old WebGL film (`src/filmgl.ts`), the 37-frame `make/seq` set, the old masters and DOM smoke / ember layers were **removed**; they are in git history before this commit.
+The seven `<figure data-shot>` masters remain in the DOM for reduced motion, fallback, and `__seekMakeShot`.
 
 ### 3. Hard stop on the plated burger
 
@@ -262,13 +253,7 @@ The file `/workspace/for-miles/burger-2026-12-01/burger-video.mp4` was used as *
 
 The seven-still autoplay still felt like slides. User asked for fluid transitions and more in-between images if they looked better.
 
-Decision: **33-frame canvas flipbook, 5.5 s**, continuous crossfades, one unbroken push-in, persistent smoke, optical-flow / dissolve bridges plus mild centred push-ins from the masters. One-touch autoplay, no bar, plate stop, and lineup bounce **unchanged**. (Later extended with a WebGL key-still film; both are now superseded by the AI-video film below.)
-
-### t96u — replace the opening with the owner's AI video (2026-12-03)
-
-The owner supplied `burger-ai.mp4` (1080×1920, 30 fps, 10 s, gloved hand → ball drop → smash press → patty → cheese → stack → bun → plated burger) and asked for the opening to use it: very photorealistic and smooth, same one-touch autoplay, enough frames to look like film (24–30 fps over ~5–7 s), a desktop/landscape treatment, AVIF/WebP with a lighter mobile set, watermark / AI-text check, first frame immediately visible. Rules unchanged (no offers/prices, logo untouched, no audio since the site has none).
-
-Decision / what was done: baked the video into **145 frames at 24 fps (6.04 s)** with speed-ups and baked dissolves over the hard cuts; played on a 2D canvas with a rolling decode window and refresh-rate blending (see section 2). **Watermark / text check:** all four corners and the full frame were reviewed across the whole clip; no watermark or AI-rendered text was found, but a **static pale vertical bar** sat in the bottom-right of every frame (x≈887–912, y≥1700) — it is painted out in every frame by the build script. One-touch autoplay, scroll lock, plate stop, reset-on-top and the lineup bounce are unchanged. Tested with Playwright at 360, 390, 412, landscape 844×390, tablet and desktop 1440×900 (all pass; 6.02 s, picture changes at ~60 Hz, max gap 17–33 ms, 0 stalls; 4× CPU throttle still ≥ 30 fps with 0 stalls).
+Decision: **33-frame canvas flipbook, 5.5 s**, continuous crossfades, one unbroken push-in, persistent smoke, optical-flow / dissolve bridges plus mild centred push-ins from the masters. One-touch autoplay, no bar, plate stop, and lineup bounce **unchanged**. This is the current live behaviour (`a84abe5` / gh-pages `3139703`).
 
 ### What they rejected (do not bring back)
 
@@ -299,13 +284,11 @@ Decision / what was done: baked the video into **145 frames at 24 fps (6.04 s)**
 
 ## Known gaps and next ideas
 
-- **The making film and the lineup's Double Smash plate are AI-generated** (video / Gemini still), not photographs of the Patyfy kitchen. Real kitchen photography would be a large quality jump — only if the client provides it. Do not invent “official” kitchen shots.
+- **Making stills are AI-generated** (Gemini), inpainted, not photographs of the Patyfy kitchen. The plate in the lineup is a rembg cutout of that generated still. Real kitchen photography would be a large quality jump — only if the client provides it. Do not invent “official” kitchen shots.
 - **The reference reel is a screen recording** of a concept website on a laptop, not usable as photoreal making frames. Pacing/camera only.
-- **Lighthouse scores above are from t90u**, before the film work. The AI-video film adds 1.9–3.1 MB (AVIF) fetched 2.5 s after load (or on first touch) plus a ~20 KB low-priority poster at load. Re-run mobile Lighthouse if performance work is requested.
-- The old masters and the over-zoomed **01b–07b** crops were deleted from `public/` in the AI-video commit (still in git history). Do not put them back in the playable sequence.
-- `src/main.ts` is one file (~1.1k lines) holding the make timeline, plate hold, lineup, and Lenis (the film player is `src/videofilm.ts`). Splitting into modules is fine if the **lineup bounce math is copied unchanged**.
-- The opening film is **AI-generated video**, not footage of the Patyfy kitchen. Do not describe it as official.
-- The AI video has no baked captions or text; the site's own captions (Hold … Plate) are DOM text. If the owner sends a new cut, re-run `scripts/build-video-film.py` and re-check the clip boundaries (`CLIPS`, `OVERLAP`, `CAPTION_SRC`, `KEYS`) and the artefact box.
+- **Lighthouse scores above are from t90u**, before the 33-frame sequence (~1.5–3.3 MB extra at play time, preloaded on first visit). Re-run mobile Lighthouse if performance work is requested. The film already picks 720 vs 1080 by device.
+- Unused **01b–07b** over-zoomed crops are still on disk under `public/images/make/` and in `gh-pages`. They are not referenced. Safe to delete in a cleanup, but do not put them back in the playable sequence.
+- `src/main.ts` is one file (~1.2k lines) holding film, plate hold, lineup, and Lenis. Splitting into modules is fine if the **lineup bounce math is copied unchanged**.
 - Official **Milo / Iced Milo** canvases are narrower; srcset stops at 1080. Do not upscale them into mushy 1440s.
 - `docs/pages-workflow.yml` stays gitignored until a token with `workflow` scope exists.
 
@@ -332,11 +315,9 @@ progress bar or a video-player scrub UI back. Do not resurrect the over-zoomed
 01b–07b crops. Deploy by building and force-pushing dist to gh-pages with
 .nojekyll (the token cannot push Actions workflows).
 
-Current UX: logo intro → one touch plays the owner's AI video as a 145-frame,
-6 s, 24 fps canvas film (full-bleed on phones, centred frame + blurred
-backdrop on wide screens) → hard stop on the centred plated Double Smash →
-next swipe is the bouncy lineup → story and visit (Thillai Nagar, Salai Rd Ext,
-Trichy, 5 PM–12 AM).
+Current UX: logo intro → one touch plays a 33-frame, 5.5 s canvas film →
+hard stop on the centred plated Double Smash → next swipe is the bouncy
+lineup → story and visit (Thillai Nagar, Salai Rd Ext, Trichy, 5 PM–12 AM).
 
 Report times in IST. When you ship, give me the live URL and the main +
 gh-pages commit hashes. Do not add walkthrough videos. Do not add
@@ -346,4 +327,4 @@ My next request:
 [paste the user's latest feedback here]
 ```
 
-If you are not on the original box, clone the repo, run `npm install` and `npx playwright install chromium`, and note that clean making masters and official menu stills live under `/workspace/patyfy/ref/` on that box — they are not all inside the git repo. Official logo assets in `public/images/logo*` are enough to avoid redrawing the badge. Regenerate film frames with `scripts/build-video-film.py` (needs ffmpeg, `avifenc`, `cwebp`, Pillow + numpy, and the source video at `/workspace/for-miles/burger-ai-2026-12-03/burger-ai.mp4`; pass another path as the first argument).
+If you are not on the original box, clone the repo, run `npm install` and `npx playwright install chromium`, and note that clean making masters and official menu stills live under `/workspace/patyfy/ref/` on that box — they are not all inside the git repo. Official logo assets in `public/images/logo*` are enough to avoid redrawing the badge. Regenerate film frames with `scripts/build-film-seq.py` (needs OpenCV + Pillow, and the 1536 masters at `/workspace/patyfy/ref/burger/`).
