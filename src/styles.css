@@ -848,10 +848,6 @@ html.is-reduced .hero__dot.is-on { animation: none; }
   transform-origin: 50% 100%;
 }
 .drop__img--tall { width: min(62vw, 18rem); }
-/* Double Smash: the photo is cut into layers that drop one by one and stack up. */
-.drop__stack { position: absolute; pointer-events: none; z-index: 1; filter: drop-shadow(0 1.4rem 1.6rem rgba(0,0,0,0.55)); }
-.drop__layer { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 100% 100%; will-change: transform, opacity; }
-.drop.is-stacked picture { visibility: hidden; }
 .drop__shadow {
   position: absolute;
   left: 50%;
