@@ -799,7 +799,83 @@ function initMotion() {
     makeTl.play(0);
   }
 
+  // Double Smash layers, bottom to top, as [top, bottom] rows of the 816px-tall cutout.
+  const STACK_BANDS: Array<[number, number]> = [
+    [610, 816], // bottom bun
+    [545, 615], // patty
+    [490, 550], // cheese
+    [415, 495], // patty
+    [370, 420], // cheese
+    [295, 375], // onions + sauce
+    [0, 300], // top bun
+  ];
+  const STACK_H = 816;
+
+  /** Builds the layer slices over the burger photo; false if the image is not ready. */
+  function buildStack(el: HTMLElement): HTMLElement[] | false {
+    const img = el.querySelector<HTMLImageElement>(".drop__img");
+    if (!img || !img.complete || !img.naturalWidth || !img.currentSrc) return false;
+    el.querySelector(".drop__stack")?.remove();
+    const box = document.createElement("div");
+    box.className = "drop__stack";
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = `left:${img.offsetLeft}px;top:${img.offsetTop}px;width:${img.offsetWidth}px;height:${img.offsetHeight}px`;
+    const layers = STACK_BANDS.map(([t, b], i) => {
+      const d = document.createElement("div");
+      d.className = "drop__layer";
+      d.style.backgroundImage = `url("${img.currentSrc}")`;
+      const bottom = i === 0 ? b : b + 10; // a little overlap onto the layer below hides the seam
+      d.style.clipPath = `inset(${(t / STACK_H) * 100}% 0 ${100 - (Math.min(bottom, STACK_H) / STACK_H) * 100}% 0)`;
+      d.style.zIndex = String(i + 1);
+      box.appendChild(d);
+      return d;
+    });
+    el.appendChild(box);
+    el.classList.add("is-stacked");
+    return layers;
+  }
+
+  /** Burger preview: bun, patty, cheese, patty, cheese, onions, bun drop in and stack. */
+  function stackIn(el: HTMLElement, onDone?: () => void): boolean {
+    const layers = buildStack(el);
+    if (!layers) return false;
+    const box = el.querySelector<HTMLElement>(".drop__stack")!;
+    const shadow = el.querySelector<HTMLElement>(".drop__shadow");
+    const copy = el.querySelector<HTMLElement>(".drop__copy");
+    el.classList.add("is-animating");
+    shadow?.classList.add("is-animating");
+    gsap.set(el, { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1, zIndex: 2 });
+    gsap.set(layers, { y: -window.innerHeight * 0.6, opacity: 0, rotation: (i: number) => (i % 2 ? 4 : -4) });
+    gsap.set(box, { y: 0 });
+    if (copy) gsap.set(copy, { opacity: 0, y: 14 });
+    if (shadow) gsap.set(shadow, { opacity: 0, scaleX: 0.3 });
+    const tl = gsap.timeline({
+      onComplete: () => {
+        el.classList.remove("is-animating");
+        shadow?.classList.remove("is-animating");
+        onDone?.();
+      },
+    });
+    bounceTl = tl;
+    const gap = 0.2;
+    layers.forEach((layer, i) => {
+      const t = 0.05 + i * gap;
+      tl.to(layer, { opacity: 1, duration: 0.08, ease: "none" }, t)
+        .to(layer, { y: 0, rotation: 0, duration: 0.34, ease: "power3.in" }, t)
+        // landing: the whole stack takes the hit and springs back
+        .to(box, { y: 5 + i, duration: 0.06, ease: "power2.out" }, t + 0.34)
+        .to(box, { y: 0, duration: 0.16, ease: "power2.inOut" }, t + 0.4);
+    });
+    const end = 0.05 + (layers.length - 1) * gap + 0.34;
+    tl.to(box, { y: -6, duration: 0.14, ease: "power2.out" }, end + 0.2)
+      .to(box, { y: 0, duration: 0.18, ease: "power2.in" }, end + 0.34);
+    if (copy) tl.to(copy, { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }, 0.1);
+    if (shadow) tl.to(shadow, { opacity: 0.5, scaleX: 1, duration: 1.2, ease: "power2.out" }, 0.1);
+    return true;
+  }
+
   function bounceIn(el: HTMLElement, from: number, onDone?: () => void) {
+    if (el.hasAttribute("data-stack") && stackIn(el, onDone)) return;
     const shadow = el.querySelector<HTMLElement>(".drop__shadow");
     const x0 = from * Math.min(window.innerWidth * 0.92, 560);
     const y0 = -window.innerHeight * 0.46;
