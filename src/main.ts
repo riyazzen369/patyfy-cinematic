@@ -18,6 +18,11 @@ function hydrateLazy(root: ParentNode) {
   });
 }
 
+// Repeat visits load the heavy stills from the local cache.
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => undefined); }, { once: true });
+}
+
 const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-btn]");
 const mobileNav = document.querySelector<HTMLElement>("[data-mobile-nav]");
 
@@ -294,7 +299,9 @@ function initMotion() {
   // Canvas size is cached (no per-frame layout reads) and scaled down if the GPU cannot keep up.
   let filmCssW = 0;
   let filmCssH = 0;
-  let filmQuality = 1;
+  // Weaker phones start a little lower; adaptQuality() still tunes it live from the real frame time.
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  let filmQuality = (navigator.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 3 ? 0.8 : 1;
   if (filmCanvas && typeof ResizeObserver !== "undefined") {
     new ResizeObserver((entries) => {
       const r = entries[0]?.contentRect;
