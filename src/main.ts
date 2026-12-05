@@ -18,6 +18,12 @@ function hydrateLazy(root: ParentNode) {
   });
 }
 
+/** Lineup photos load on their own schedule (first ones early), never queued behind the film. */
+function hydrateLineup(count = Infinity) {
+  const arts = Array.from(document.querySelectorAll<HTMLElement>("[data-drop]")).slice(0, count);
+  arts.forEach((a) => hydrateLazy(a));
+}
+
 // Repeat visits load the heavy stills from the local cache.
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => undefined); }, { once: true });
@@ -546,6 +552,7 @@ function initMotion() {
       return preloadPromise;
     };
     const kick = () => {
+      hydrateLineup();
       void ensurePreload().then(async () => {
         hydrateLazy(document);
         // Decode the lineup photos now so each one is on screen the instant it drops in.
@@ -556,7 +563,10 @@ function initMotion() {
       });
     };
     // Soon after load (idle), so the film is ready long before the first swipe; a swipe starts it at once.
-    const arm = () => setTimeout(kick, 1200);
+    const arm = () => {
+      hydrateLineup(2);
+      setTimeout(kick, 1200);
+    };
     if (document.readyState === "complete") arm();
     else window.addEventListener("load", arm, { once: true });
     ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) =>
@@ -970,6 +980,7 @@ function initMotion() {
   }
 
   function enterLineup(i = 0, immediate = false) {
+    hydrateLineup();
     plateHeld = false;
     plateArmed = false;
     plateReleased = true;
