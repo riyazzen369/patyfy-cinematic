@@ -815,22 +815,23 @@ function initMotion() {
       },
     });
     bounceTl = tl;
-    tl.to(el, { opacity: 1, duration: 0.14, ease: "none" }, 0)
-      .to(el, { x: 0, rotation: 0, duration: 0.64, ease: "power2.in" }, 0)
-      .to(el, { y: 0, duration: 0.64, ease: "power3.in" }, 0)
-      .to(el, { scaleY: 0.86, scaleX: 1.12, duration: 0.1, ease: "power2.out" }, 0.64)
-      .to(el, { scaleY: 1.07, scaleX: 0.95, y: -52, duration: 0.3, ease: "power2.out" }, 0.74)
-      .to(el, { scaleY: 0.94, scaleX: 1.05, y: 0, duration: 0.22, ease: "power2.in" }, 1.04)
-      .to(el, { scaleY: 1.03, scaleX: 0.98, y: -20, duration: 0.22, ease: "power2.out" }, 1.26)
-      .to(el, { scaleY: 0.99, scaleX: 1.01, y: 0, duration: 0.18, ease: "power2.in" }, 1.48)
-      .to(el, { scaleY: 1, scaleX: 1, y: 0, duration: 0.28, ease: "power2.out" }, 1.66);
+    // Smoother drop: one soft fall, gentle squash, then a damped spring with sine-eased bounces.
+    tl.to(el, { opacity: 1, duration: 0.24, ease: "sine.out" }, 0)
+      .to(el, { x: 0, rotation: 0, duration: 0.7, ease: "power2.inOut" }, 0)
+      .to(el, { y: 0, duration: 0.7, ease: "power2.in" }, 0)
+      .to(el, { scaleY: 0.92, scaleX: 1.06, duration: 0.12, ease: "sine.out" }, 0.7)
+      .to(el, { scaleY: 1.04, scaleX: 0.97, y: -34, duration: 0.3, ease: "sine.out" }, 0.82)
+      .to(el, { scaleY: 0.97, scaleX: 1.02, y: 0, duration: 0.26, ease: "sine.in" }, 1.12)
+      .to(el, { scaleY: 1.015, scaleX: 0.99, y: -13, duration: 0.24, ease: "sine.out" }, 1.38)
+      .to(el, { scaleY: 0.995, scaleX: 1.005, y: 0, duration: 0.2, ease: "sine.in" }, 1.62)
+      .to(el, { scaleY: 1, scaleX: 1, y: 0, duration: 0.3, ease: "sine.out" }, 1.82);
     if (shadow) {
-      tl.to(shadow, { opacity: 0.6, scaleX: 1.15, duration: 0.1, ease: "power2.out" }, 0.64)
-        .to(shadow, { opacity: 0.28, scaleX: 0.7, duration: 0.3, ease: "power2.out" }, 0.74)
-        .to(shadow, { opacity: 0.55, scaleX: 1.05, duration: 0.22, ease: "power2.in" }, 1.04)
-        .to(shadow, { opacity: 0.35, scaleX: 0.82, duration: 0.22, ease: "power2.out" }, 1.26)
-        .to(shadow, { opacity: 0.5, scaleX: 1, duration: 0.18, ease: "power2.in" }, 1.48)
-        .to(shadow, { opacity: 0.48, scaleX: 1, duration: 0.28, ease: "power2.out" }, 1.66);
+      tl.to(shadow, { opacity: 0.55, scaleX: 1.1, duration: 0.12, ease: "sine.out" }, 0.7)
+        .to(shadow, { opacity: 0.3, scaleX: 0.76, duration: 0.3, ease: "sine.out" }, 0.82)
+        .to(shadow, { opacity: 0.52, scaleX: 1.04, duration: 0.26, ease: "sine.in" }, 1.12)
+        .to(shadow, { opacity: 0.38, scaleX: 0.88, duration: 0.24, ease: "sine.out" }, 1.38)
+        .to(shadow, { opacity: 0.5, scaleX: 1, duration: 0.2, ease: "sine.in" }, 1.62)
+        .to(shadow, { opacity: 0.48, scaleX: 1, duration: 0.3, ease: "sine.out" }, 1.82);
     }
   }
 
@@ -845,7 +846,7 @@ function initMotion() {
         onDone?.();
       },
     });
-    tl.to(el, { y: 36, opacity: 0, scale: 0.96, duration: 0.48, ease: "power2.inOut", overwrite: "auto" }, 0);
+    tl.to(el, { y: 30, opacity: 0, scale: 0.97, duration: 0.5, ease: "sine.inOut", overwrite: "auto" }, 0);
     if (shadow) tl.to(shadow, { opacity: 0, scaleX: 0.4, duration: 0.4, ease: "power2.in" }, 0);
     gsap.set(el, { zIndex: 1 });
   }

@@ -45,7 +45,7 @@ test("a single android swipe autoplays the make and stops on the plated burger",
   });
   expect(meta.frames).toBeGreaterThanOrEqual(8); // WebGL film = 8 key stills; 2D fallback = 37 baked frames
   expect(meta.frames).toBeLessThanOrEqual(40);
-  expect(meta.duration).toBeGreaterThanOrEqual(6);
+  expect(meta.duration).toBeGreaterThanOrEqual(4.5);
   expect(meta.duration).toBeLessThanOrEqual(9);
   await page.waitForFunction(() => {
     const w = window as unknown as { __plateHeld?: () => boolean; __makeDone?: () => boolean };

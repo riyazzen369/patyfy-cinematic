@@ -12,15 +12,15 @@
  */
 
 /** Total film length in seconds. */
-export const FILM_SECONDS = 6.0;
+export const FILM_SECONDS = 5.1;
 /** The eight key stills (frame numbers in public/images/make/seq): hold, drop, raw ball, smash, sear, melt, stack, plate. */
 export const KEY_FRAMES = [0, 5, 9, 14, 19, 24, 29, 34];
 /** When each key still takes over (seconds). Transitions are centred on these times. */
-export const KEY_STARTS = [0, 0.72, 1.48, 2.35, 3.18, 3.95, 4.63, 5.3];
+export const KEY_STARTS = [0.0, 0.61, 1.26, 2.0, 2.7, 3.36, 3.94, 4.5];
 /** Which caption (0..6) each key belongs to: the raw ball shares "The drop". */
 export const KEY_CAPTION = [0, 1, 1, 2, 3, 4, 5, 6];
 /** Length of the zoom-through / smoke dissolve between two stills. */
-export const TRANSITION = 0.42;
+export const TRANSITION = 0.36;
 /** Caption start times derived from the keys (first key of each caption). */
 export const CAPTION_STARTS = KEY_CAPTION.reduce<number[]>((acc, c, k) => {
   if (acc[c] === undefined) acc[c] = KEY_STARTS[k];
@@ -192,10 +192,10 @@ const STRIDE = 7;
 
 /** One-off moments (film seconds) that fire while the film plays forward. */
 const MOMENTS = [
-  { t: 1.66, kind: "land" },   // the raw ball meets the steel
-  { t: 2.47, kind: "press" },  // the smash press lands (punches through the transition)
-  { t: 3.3, kind: "sear" },   // crust starts to sing
-  { t: 4.8, kind: "stack" },   // a last puff as the burger is built
+  { t: 1.41, kind: "land" },   // the raw ball meets the steel
+  { t: 2.1, kind: "press" },  // the smash press lands (punches through the transition)
+  { t: 2.8, kind: "sear" },   // crust starts to sing
+  { t: 4.08, kind: "stack" },   // a last puff as the burger is built
 ] as const;
 
 const smooth = (a: number, b: number, x: number): number => {
