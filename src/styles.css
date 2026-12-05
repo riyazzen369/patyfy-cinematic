@@ -1284,3 +1284,9 @@ html.is-locked .showcase:not(.is-active) {
   .drop__copy h2 { font-size: clamp(2.6rem, 9dvh, 5.8rem); }
   .drop__shadow { display: none; }
 }
+
+/* The making scene fades in over the hero instead of cutting in. */
+@media (prefers-reduced-motion: no-preference) {
+  .make.is-playing .make__pin { animation: makeIn 0.4s ease-out both; }
+  @keyframes makeIn { from { opacity: 0; } to { opacity: 1; } }
+}

@@ -539,9 +539,17 @@ function initMotion() {
       return preloadPromise;
     };
     const kick = () => {
-      void ensurePreload().then(() => hydrateLazy(document));
+      void ensurePreload().then(async () => {
+        hydrateLazy(document);
+        // Decode the lineup photos now so each one is on screen the instant it drops in.
+        const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".drop__img"));
+        for (const im of imgs) {
+          try { await im.decode(); } catch { /* shown anyway */ }
+        }
+      });
     };
-    const arm = () => setTimeout(kick, 6000);
+    // Soon after load (idle), so the film is ready long before the first swipe; a swipe starts it at once.
+    const arm = () => setTimeout(kick, 1200);
     if (document.readyState === "complete") arm();
     else window.addEventListener("load", arm, { once: true });
     ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) =>
@@ -771,6 +779,11 @@ function initMotion() {
     plateHeld = false;
     plateArmed = false;
     mode = "make";
+    // If the stills are not decoded yet, wait with the hero still on screen (never a blank gap).
+    if (!makeReady) {
+      await ensurePreload();
+      if (!makePlaying || mode !== "make") return;
+    }
     // sticky -> fixed moves the pin in layout; bridge it with a one-frame transform so the
     // switch is not reported as a layout shift (CLS) while looking identical.
     const pin = make?.querySelector<HTMLElement>(".make__pin") ?? null;
@@ -788,8 +801,6 @@ function initMotion() {
         requestAnimationFrame(() => { pin.style.transform = ""; });
       }
     }
-    if (!makeReady) await ensurePreload();
-    if (!makePlaying || mode !== "make") return;
     resetVisuals(true);
     make?.classList.add("is-playing", "is-filming");
     renderFilm(0);
