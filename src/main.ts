@@ -551,21 +551,23 @@ function initMotion() {
       }
       return preloadPromise;
     };
+    const lineupImgs = () => Array.from(document.querySelectorAll<HTMLImageElement>(".drop__img"));
+    const lineupReady = () =>
+      Promise.race([
+        Promise.all(lineupImgs().map((im) => im.decode().catch(() => undefined))),
+        new Promise<void>((r) => setTimeout(r, 4000)),
+      ]);
+    let kicked = false;
     const kick = () => {
+      if (kicked) return;
+      kicked = true;
       hydrateLineup();
-      void ensurePreload().then(async () => {
-        hydrateLazy(document);
-        // Decode the lineup photos now so each one is on screen the instant it drops in.
-        const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".drop__img"));
-        for (const im of imgs) {
-          try { await im.decode(); } catch { /* shown anyway */ }
-        }
-      });
+      // Small product photos first (~0.5 MB total), then the heavier film stills.
+      void lineupReady().then(() => ensurePreload()).then(() => hydrateLazy(document));
     };
-    // Soon after load (idle), so the film is ready long before the first swipe; a swipe starts it at once.
     const arm = () => {
-      hydrateLineup(2);
-      setTimeout(kick, 1200);
+      hydrateLineup();
+      setTimeout(kick, 600);
     };
     if (document.readyState === "complete") arm();
     else window.addEventListener("load", arm, { once: true });
