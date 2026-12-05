@@ -1241,3 +1241,23 @@ html.is-locked .showcase:not(.is-active) {
   .menu-btn__lines::before,
   .menu-btn__lines::after { transition: none; }
 }
+
+/* Desktop / wide screens: the making film is a 9:16 piece, so show it as a centred full-height column
+   (nothing is cropped away) instead of stretching it edge to edge. */
+@media (min-width: 900px) and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
+  .make__stage,
+  .make__smoke,
+  .make__embers,
+  .make__scrim,
+  .make__sweep,
+  .make__hud {
+    left: max(0px, calc(50% - 28.125dvh));
+    right: max(0px, calc(50% - 28.125dvh));
+  }
+  .make__frame { position: absolute; top: 0; bottom: 0; left: max(0px, calc(50% - 28.125dvh)); right: max(0px, calc(50% - 28.125dvh)); }
+  .make__pin { background: radial-gradient(ellipse 60% 70% at 50% 55%, #1d1209 0%, #070504 62%, #000 100%); }
+  .make__stage { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 7rem rgba(0, 0, 0, 0.9); overflow: hidden; }
+  .make__chip { left: calc(max(0px, 50% - 28.125dvh) + 1.25rem); }
+  .make__copy { left: 1.25rem; right: 1.25rem; }
+  .make__copy h2 { font-size: clamp(2.4rem, 9dvh, 4.6rem); }
+}
