@@ -1261,3 +1261,26 @@ html.is-locked .showcase:not(.is-active) {
   .make__copy { left: 1.25rem; right: 1.25rem; }
   .make__copy h2 { font-size: clamp(2.4rem, 9dvh, 4.6rem); }
 }
+
+/* Desktop lineup: product beside its copy, everything sized to the screen height so nothing is cut off. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
+  .drop {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(2.5rem, 7vw, 8rem);
+    inset: calc(var(--header) + 2.4rem) 5rem 6.2rem;
+  }
+  .drop__img,
+  .drop__img--tall,
+  .drop__img--cup {
+    width: auto;
+    height: min(54dvh, 30rem);
+    max-width: 38vw;
+    object-fit: contain;
+  }
+  .drop__copy { text-align: left; max-width: 34rem; flex: 0 1 auto; }
+  .drop__copy .lede { margin: 0; }
+  .drop__copy h2 { font-size: clamp(2.6rem, 9dvh, 5.8rem); }
+  .drop__shadow { display: none; }
+}
