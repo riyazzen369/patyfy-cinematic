@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://riyazzen369.github.io/patyfy-cinematic/sitemap.txt
